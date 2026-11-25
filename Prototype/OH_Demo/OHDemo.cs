@@ -578,7 +578,7 @@ namespace OHDemo
             addrOpen = false;
             addrPanel = new Panel { Name = "edit-address-panel", Left = 262, Top = top - 4, Width = 640, Height = 168, BackColor = Color.FromArgb(247, 248, 249), BorderStyle = BorderStyle.FixedSingle, Visible = false };
             string[] names = { "edit-address-province", "edit-address-ward", "edit-address-street" };
-            string[] labels = { "Tỉnh / Thành phố", "Phường / Xã", "Số nhà / Đường / Thôn" };
+            string[] labels = { "Tỉnh / Thành phố *", "Phường / Xã *", "Số nhà / Đường / Thôn (không bắt buộc)" };
             int[][] pos = { new[] { 12, 8, 280 }, new[] { 318, 8, 300 }, new[] { 12, 66, 606 } };
             for (int i = 0; i < 3; i++)
             {
@@ -607,7 +607,7 @@ namespace OHDemo
         void ApplyAddress()
         {
             string province = T("edit-address-province"), ward = T("edit-address-ward"), street = T("edit-address-street");
-            if (province == "" || street == "") { Say("Nhập Tỉnh/Thành phố và Số nhà/Đường (Phường/Xã có thể trống)."); return; }
+            if (province == "" || ward == "") { Say("Nhập Tỉnh/Thành phố và Phường/Xã (Số nhà/Đường/Thôn có thể trống)."); return; }
             draftAddr.Add(string.Join(", ", new[] { street, ward, province }.Where(s => s != "").ToArray()));
             RefreshAddr();
             foreach (string n in new[] { "edit-address-province", "edit-address-ward", "edit-address-street" }) ((TextBox)f[n]).Clear();
