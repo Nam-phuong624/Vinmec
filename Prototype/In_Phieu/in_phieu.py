@@ -101,7 +101,12 @@ class App:
             if not self.rows:
                 raise ReviewRequired('Chưa có danh sách bung hôm nay.')
             scan = fill.parse_scan(text)
-            row = fill.find_customer(self.rows, scan['cccd'])
+            try:
+                row = fill.find_customer(self.rows, scan['cccd'])
+            except ReviewRequired as exc:
+                fill.record_scan(scan, None, str(exc))        # vẫn ghi lần quét vào Excel tổng
+                raise
+            addr, excel_msg = fill.record_scan(scan, row)
             problems = fill.check_scan(row, scan)
             out, form, filled = fill.make_form(row, scan, PACKAGES[self.package.get()], out_dir=day_folder() / 'phieu_in')
         except Exception as exc:
@@ -116,7 +121,8 @@ class App:
         self.print_btn.configure(state='normal')
         from_card = [label for key, label in (('name', 'họ tên'), ('dob', 'ngày sinh'), ('sex', 'giới tính'), ('address', 'địa chỉ'), ('issued', 'ngày cấp')) if scan.get(key)]
         source = ('Từ thẻ CCCD: ' + ', '.join(from_card) + '. Bổ sung từ ds bung: số điện thoại, PID, công ty.') if from_card else 'Từ ds bung (chưa đọc được dữ liệu trên thẻ).'
-        info = f'{name} · {"Nam" if p["sex"] == "nam" else "Nữ"} · {p["dob"]} · {form}\nĐã điền: {len(filled)} trường · {out.name}\n{source}'
+        address_text = f'{addr["xa"]}, {addr["tinh"]} ({addr["status"]})' if addr['xa'] else f'chưa đổi được ({addr["status"]}) {addr["note"]}'.strip()
+        info = f'{name} · {"Nam" if p["sex"] == "nam" else "Nữ"} · {p["dob"]} · {form}\nĐã điền: {len(filled)} trường · {out.name}\n{source}\nĐịa chỉ (xã, tỉnh mới nhất): {address_text}\n{excel_msg}'
         if problems:
             self.result.set('CẦN KIỂM TRA · ' + '; '.join(problems) + '\n' + info + '\nKhông tự in vì thông tin thẻ không khớp.')
             self.log(name, form, 'Đã tạo file · thông tin thẻ không khớp (không in)')
@@ -279,6 +285,7 @@ def run_once(argv) -> int:
         _, _, rows = fill.load_customers()
         scan = fill.parse_scan(opt('--cccd'))
         row = fill.find_customer(rows, scan['cccd'])
+        fill.record_scan(scan, row)
         problems = fill.check_scan(row, scan)
         out, form, filled = fill.make_form(row, scan, opt('--package'), out_dir=day_folder() / 'phieu_in')
         print(f'{out} | {form} | {len(filled)} trường' + (' | KHÔNG KHỚP: ' + '; '.join(problems) if problems else ''), file=sys.stderr)

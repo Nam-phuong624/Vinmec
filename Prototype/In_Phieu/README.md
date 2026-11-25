@@ -43,6 +43,16 @@ Các giá trị mặc định (nơi cấp, đối tượng, lý do) có thể đ
 - In bằng Microsoft Word, máy in mặc định, toàn bộ 6 trang.
 - Dòng lệnh: `In_Phieu.exe --cccd "<chuỗi quét>" [--package coban|tieuchuan] [--print]` (tạo form rồi thoát).
 
+## Địa chỉ xã/tỉnh mới nhất và Excel tổng
+
+- Mỗi lần quét, địa chỉ trên CCCD được đổi sang **xã/phường + tỉnh/thành mới nhất** (sau sáp nhập 2025) bằng `mapping địa chỉ/du-lieu/tat-ca.csv` (`dia_chi_moi.py`). Thôn/ấp/số nhà **không lấy** vì không chuẩn hóa được.
+- Cách đổi: khớp (tỉnh, huyện, xã) với cột `xa_cu`; nếu không có thì khớp với cột `qua_don_vi` (tên trung gian của xã đổi tên 2 lần); kết quả là `xa_moi`/`tinh_moi`. Địa chỉ đã là tên mới (`..., Xã, Tỉnh`) thì giữ nguyên. Huyện sai/thiếu vẫn thử khớp theo xã + tỉnh nếu ra đúng một xã mới.
+- Xã cũ bị chia cho **nhiều xã mới** thì không đoán: để trống xã/tỉnh mới, ghi các khả năng ở cột Ghi chú. Không tìm thấy trong bảng cũng để trống và ghi trạng thái. Khi đó phiếu giữ nguyên địa chỉ trên thẻ như trước.
+- Khi đổi được, trang 4 điền Tỉnh/Thành, Phường/Xã mới (bỏ trống số nhà) và trang 2 điền địa chỉ `Xã, Tỉnh`.
+- **Excel tổng** `ds bung/tong_hop_quet_cccd.xlsx` (đổi bằng biến `TONG_HOP_XLSX`; thư mục `ds bung` không đưa lên Git): mỗi lần quét thêm một dòng gồm STT, thời gian quét, số CCCD, họ tên, ngày sinh, giới tính, ngày cấp, xã/phường mới, tỉnh/thành mới, trạng thái địa chỉ, ghi chú. Quét mà CCCD không có trong ds bung vẫn được ghi (ghi chú nêu lý do). Nếu file đang mở trong Excel thì dòng được giữ lại và ghi bù ở lần quét sau: đóng file khi quét.
+- Tìm file bảng đổi tên: biến `DIA_CHI_CSV`, hoặc `du-lieu/tat-ca.csv` cạnh exe, hoặc `mapping địa chỉ/du-lieu/tat-ca.csv` ở thư mục cha. Khi build exe thêm `--add-data "<đường dẫn tuyệt đối>/tat-ca.csv;du-lieu" --hidden-import dia_chi_moi`.
+- Kiểm thử: `python test_dia_chi_moi.py`.
+
 ## Build exe
 
 ```powershell

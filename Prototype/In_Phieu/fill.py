@@ -14,6 +14,7 @@ from docx import Document
 from docx.oxml.ns import qn
 from shared.excel import day_folder, find_daily_file, parse_address, read_daily
 from shared.identity import ReviewRequired, dob as normalize_dob
+import dia_chi_moi
 
 FORMS = {('nam', 'coban'): 'Nam_CoBan.docx', ('nam', 'tieuchuan'): 'Nam_TieuChuan.docx',
          ('nu', 'coban'): 'Nu_CoBan.docx', ('nu', 'tieuchuan'): 'Nu_TieuChuan.docx'}
@@ -155,8 +156,13 @@ def build_values(row: dict, scan: dict | None = None, today: date | None = None)
         d = datetime.strptime(birth, '%d/%m/%Y').date()
         values['NGAY_SINH'] = values['P2_NGAY_SINH'] = birth
         values['TUOI'] = str(today.year - d.year - ((today.month, today.day) < (d.month, d.day)))
+    # Chỉ lấy xã/phường + tỉnh/thành MỚI NHẤT (thôn/ấp/số nhà không chuẩn hóa được nên bỏ). Không đổi được thì giữ nguyên địa chỉ trên thẻ.
+    addr = dia_chi_moi.convert(address) if address else None
+    new_address = addr is not None and addr['status'] in dia_chi_moi.OK_STATUSES
     parts = parse_address(address)
-    if parts:
+    if new_address:
+        values['TINH'], values['PHUONG_XA'] = addr['tinh'], addr['xa']
+    elif parts:
         values['TINH'], values['PHUONG_XA'], values['SO_NHA'] = parts
     elif address:
         values['SO_NHA'] = address
@@ -165,7 +171,7 @@ def build_values(row: dict, scan: dict | None = None, today: date | None = None)
     # Trang 2: họ tên IN HOA; tên người khai viết hoa chữ cái đầu mỗi từ.
     values['P2_HO_TEN'] = full.upper()
     values['P2_SDT'] = p['phone']
-    values['P2_DIA_CHI'] = address
+    values['P2_DIA_CHI'] = f"{addr['xa']}, {addr['tinh']}" if new_address else address
     values['P2_NGUOI_KHAI'] = values['P5_NGUOI_KHAI'] = ' '.join(w.capitalize() for w in full.split())   # P5: "Người đề nghị khám sức khỏe" (trang 5)
     # Trang 4: nơi làm việc = tên công ty (Policy Name); các mục mặc định lấy từ cấu hình.
     values['NOI_LAM_VIEC'] = p['company']
@@ -289,3 +295,10 @@ def make_form(row: dict, scan: dict | None = None, package: str | None = None, o
         out = out.with_name(f'{out.stem}_{datetime.now():%H%M%S}{out.suffix}')
         filled = fill_docx(template, out, values)
     return out, FORMS[(sex, kind)], filled
+
+
+def record_scan(scan: dict, row: dict | None, extra_note: str = ''):
+    """Ghi lần quét vào file Excel tổng (họ tên, ngày sinh, giới tính, ngày cấp, xã + tỉnh mới nhất). Trả (địa chỉ đã đổi, thông báo)."""
+    p = person(row or {'values': {}}, scan)
+    addr = dia_chi_moi.convert(p['address']) if p['address'] else dict(xa='', tinh='', status=dia_chi_moi.KHONG_TACH, note='Không có địa chỉ (chỉ nhập số CCCD)')
+    return addr, dia_chi_moi.record(p, addr, extra_note)
