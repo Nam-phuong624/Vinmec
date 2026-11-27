@@ -1,0 +1,32 @@
+:root { --teal: #0B7A73; --teal-dark: #075E58; --line: #D5E2E0; --nen: #EEF4F3; --chu: #1B2B2A; --phu: #4F6563; --vang: #F2B705; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.an { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html, body { margin: 0; height: 100%; }
+body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; background: var(--nen); color: var(--chu); display: flex; flex-direction: column; }
+.dau { display: flex; align-items: center; gap: 16px; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.dau .logo { height: 40px; width: auto; }
+.dau h1 { margin: 0; font-size: 20px; }
+.hai-man { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 2fr) 3fr; gap: 20px; padding: 16px 24px 20px; }
+@media (max-width: 900px) { .hai-man { grid-template-columns: 1fr; } }
+.man { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.man h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.so { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 14px; }
+.khung { position: relative; background: #12302D; border-radius: 14px; overflow: hidden; border: 6px solid #2B3A39; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+#khung1 { aspect-ratio: 4 / 3; }  /* chiều cao đặt bằng màn hình 2 trong user.js */
+#khung1 img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vach { position: absolute; left: 6%; right: 6%; top: 50%; height: 3px; background: var(--vang); box-shadow: 0 0 10px var(--vang); }
+.khung.thay { border-color: #2E7D46; }
+.cho { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; color: #E6F1EF; text-align: center; font-size: 15px; }
+.cho canvas { width: min(200px, 45%); height: auto; image-rendering: pixelated; border-radius: 8px; }
+.cho code { font-size: 12px; word-break: break-all; color: #A9C7C3; }
+.khung.kiosk { aspect-ratio: 16 / 9; background: #fff; }
+.khung.kiosk iframe { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; }
+.hop-dau button { height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--teal); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.hop-dau button:hover { background: var(--teal-dark); }
+.phu-nen { position: fixed; inset: 0; background: rgba(10, 30, 28, .55); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
+.phu-nen[hidden] { display: none; }
+.hop { background: #fff; border-radius: 14px; width: min(900px, 100%); height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.hop-dau { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.hop-dau h2 { margin: 0; font-size: 17px; }
+.hop iframe { flex: 1; border: 0; width: 100%; }

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hộp thư Zalo (mô phỏng)</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="zalo.css">
+</head>
+<body>
+<!-- MÔ PHỎNG: chưa có Zalo OA/ZNS. Trang chỉ hiện các tin "đã gửi" lưu trên máy chủ, chỉ mở được trên máy chạy hệ thống. -->
+<div class="chon" id="chon">
+  <label for="may">Điện thoại của</label>
+  <select id="may"><option value="">— Chọn số điện thoại —</option></select>
+</div>
+<main class="dt" aria-label="Màn hình điện thoại">
+  <header class="tren">
+    <div class="av" aria-hidden="true">V</div>
+    <div><b>Bệnh viện Vinmec</b><small>Tài khoản chính thức · mô phỏng</small></div>
+  </header>
+  <section class="tin" id="tin" aria-live="polite"></section>
+  <p class="mp">Đây là màn hình MÔ PHỎNG tin nhắn Zalo, không gửi tin thật.</p>
+</main>
+<script src="zalo.js"></script>
+</body>
+</html>

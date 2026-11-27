@@ -1,0 +1,37 @@
+# Dữ liệu người khai báo (có CCCD, tiền sử bệnh) — không đưa lên repo
+data/khai_bao.json
+data/khai_bao.json.tmp
+__pycache__/
+
+# Dữ liệu phát sinh khi chạy In_Phieu / OH_Demo / RPA bản sao (có thông tin cá nhân) — không đưa lên repo
+/web bung/*
+!/web bung/.gitkeep
+/ds bung/
+/in/
+/In_Phieu/thu_nghiem/
+/In_Phieu/phieu_in/
+/RPA/runtime/
+/RPA/kiem_thu/_ban_truoc_sua/
+/RPA/kiem_thu/_tmp/
+
+# Tài khoản quản lý (mã băm mật khẩu)
+data/tai_khoan.json
+data/tai_khoan.json.tmp
+data/nhat_ky_xuat.jsonl
+data/nhat_ky_oh.jsonl
+data/goi_cong_ty.json
+data/goi_cong_ty.json.tmp
+data/kiosk.json
+data/nhat_ky_kiosk.jsonl
+data/bao_sai.json
+data/bao_sai.json.tmp
+data/nhat_ky_sua.jsonl
+data/xac_nhan.json
+data/xac_nhan.json.tmp
+data/nhat_ky_xac_nhan.jsonl
+data/danh_sach_kham.json
+data/danh_sach_kham.json.tmp
+data/zalo_hop_thu.json
+data/zalo_hop_thu.json.tmp
+# khóa riêng của chứng chỉ HTTPS cho điện thoại
+data/chung_chi/

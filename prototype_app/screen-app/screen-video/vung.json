@@ -1,0 +1,1314 @@
+{
+ "001_khach_01-thong-tin-ca-nhan_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Thanh tiến độ: 6 bước",
+    "khung": [
+     {
+      "x": 295.5,
+      "y": 80,
+      "w": 834,
+      "h": 91
+     }
+    ]
+   },
+   {
+    "nhan": "Họ và tên",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 312,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Ngày sinh: ngày · tháng · năm",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 582,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "002_khach_01-thong-tin-ca-nhan_chon-cong-ty.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Danh sách công ty để chọn",
+    "khung": [
+     {
+      "x": 370,
+      "y": 190,
+      "w": 700,
+      "h": 520
+     }
+    ]
+   }
+  ]
+ },
+ "003_khach_01-thong-tin-ca-nhan_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Họ tên tự viết IN HOA",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 312,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Giới tính đã chọn",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 449,
+      "w": 369,
+      "h": 72
+     }
+    ]
+   },
+   {
+    "nhan": "Số điện thoại",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 715,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Bấm “Tiếp tục”",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 812,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "004_khach_02-giay-to-dia-chi_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Số CCCD (12 số)",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 312,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Ngày cấp",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 437,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Nơi cấp",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 574,
+      "w": 754,
+      "h": 148
+     }
+    ]
+   }
+  ]
+ },
+ "005_khach_02-giay-to-dia-chi_chon-tinh.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Gõ không dấu để tìm nhanh",
+    "khung": [
+     {
+      "x": 394,
+      "y": 172,
+      "w": 652,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Chạm để chọn",
+    "khung": [
+     {
+      "x": 394,
+      "y": 236,
+      "w": 652,
+      "h": 60
+     }
+    ]
+   }
+  ]
+ },
+ "006_khach_02-giay-to-dia-chi_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Số CCCD",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 312,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Nơi cấp đã chọn",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 574,
+      "w": 754,
+      "h": 68
+     }
+    ]
+   }
+  ]
+ },
+ "007_khach_03-thong-tin-bo-sung_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Dân tộc",
+    "khung": [
+     {
+      "x": 343,
+      "y": 310,
+      "w": 367,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Nghề nghiệp",
+    "khung": [
+     {
+      "x": 730,
+      "y": 312,
+      "w": 367,
+      "h": 64
+     }
+    ]
+   },
+   {
+    "nhan": "Nơi ở hiện tại có giống thường trú?",
+    "khung": [
+     {
+      "x": 343,
+      "y": 449,
+      "w": 754,
+      "h": 72
+     }
+    ]
+   }
+  ]
+ },
+ "008_khach_03-thong-tin-bo-sung_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Chọn “Không” → hiện ô nơi ở hiện tại",
+    "khung": [
+     {
+      "x": 728,
+      "y": 449,
+      "w": 369,
+      "h": 72
+     }
+    ]
+   },
+   {
+    "nhan": "Nơi ở hiện tại",
+    "khung": [
+     {
+      "x": 343,
+      "y": 570,
+      "w": 754,
+      "h": 144
+     }
+    ]
+   }
+  ]
+ },
+ "009_khach_04-tien-su-gia-dinh_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Tích từng bệnh (chọn được nhiều)",
+    "khung": [
+     {
+      "x": 357.5,
+      "y": 453,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 740.5,
+      "y": 453,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 357.5,
+      "y": 533,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 740.5,
+      "y": 533,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 357.5,
+      "y": 613,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 740.5,
+      "y": 613,
+      "w": 28,
+      "h": 28
+     }
+    ]
+   }
+  ]
+ },
+ "010_khach_04-tien-su-gia-dinh_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Bệnh đã tích",
+    "khung": [
+     {
+      "x": 741.5,
+      "y": 453,
+      "w": 28,
+      "h": 28
+     },
+     {
+      "x": 358.5,
+      "y": 533,
+      "w": 28,
+      "h": 28
+     }
+    ]
+   }
+  ]
+ },
+ "011_khach_04-tien-su-gia-dinh_da-dien-2.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Bệnh đã tích",
+    "khung": [
+     {
+      "x": 358.5,
+      "y": 179,
+      "w": 28,
+      "h": 28
+     }
+    ]
+   },
+   {
+    "nhan": "“Bệnh khác”: ghi rõ tên bệnh",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 536,
+      "w": 754,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "012_khach_05a-tien-su-ban-than-phan-1_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Mỗi câu chọn Có hoặc Không",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 402,
+      "w": 754,
+      "h": 385
+     }
+    ]
+   }
+  ]
+ },
+ "013_khach_05a-tien-su-ban-than-phan-1_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Câu trả lời “Có”",
+    "khung": [
+     {
+      "x": 831.5,
+      "y": 640,
+      "w": 112,
+      "h": 56
+     }
+    ]
+   }
+  ]
+ },
+ "014_khach_05a-tien-su-ban-than-phan-1_da-dien-2.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Câu trả lời “Có”",
+    "khung": [
+     {
+      "x": 831.5,
+      "y": 311,
+      "w": 112,
+      "h": 56
+     }
+    ]
+   }
+  ]
+ },
+ "015_khach_05b-tien-su-ban-than-phan-2_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Phần 2: câu 7–12",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 402,
+      "w": 754,
+      "h": 385
+     }
+    ]
+   }
+  ]
+ },
+ "016_khach_05b-tien-su-ban-than-phan-2_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Câu trả lời “Có”",
+    "khung": [
+     {
+      "x": 831.5,
+      "y": 422,
+      "w": 112,
+      "h": 56
+     }
+    ]
+   }
+  ]
+ },
+ "018_khach_05c-tien-su-ban-than-phan-3_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Phần 3: câu 13–17",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 402,
+      "w": 754,
+      "h": 385
+     }
+    ]
+   }
+  ]
+ },
+ "019_khach_05c-tien-su-ban-than-phan-3_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đều trả lời “Không”",
+    "khung": [
+     {
+      "x": 955.5,
+      "y": 422,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 530,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 638,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 746,
+      "w": 112,
+      "h": 41
+     }
+    ]
+   }
+  ]
+ },
+ "020_khach_05c-tien-su-ban-than-phan-3_da-dien-2.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đều trả lời “Không”",
+    "khung": [
+     {
+      "x": 955.5,
+      "y": 243,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 351,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 459,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 567,
+      "w": 112,
+      "h": 56
+     },
+     {
+      "x": 955.5,
+      "y": 677,
+      "w": 112,
+      "h": 56
+     }
+    ]
+   }
+  ]
+ },
+ "021_khach_05d-tien-su-ban-than-phan-4_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Phần 4: câu 18–22",
+    "khung": [
+     {
+      "x": 335.5,
+      "y": 402,
+      "w": 754,
+      "h": 385
+     }
+    ]
+   }
+  ]
+ },
+ "023_khach_05d-tien-su-ban-than-phan-4_da-dien-2.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Câu 22 “Có”",
+    "khung": [
+     {
+      "x": 831.5,
+      "y": 568,
+      "w": 112,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Ghi rõ bệnh khác",
+    "khung": [
+     {
+      "x": 357.5,
+      "y": 671,
+      "w": 710,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "024_khach_06-xem-lai-va-gui.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Bấm “Sửa” để quay lại phần đó",
+    "khung": [
+     {
+      "x": 946.375,
+      "y": 354,
+      "w": 114.125,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Gửi thông tin",
+    "khung": [
+     {
+      "x": 571.5,
+      "y": 812,
+      "w": 518,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "025_khach_06-xem-lai-va-gui-2.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Bấm “Sửa” để quay lại phần đó",
+    "khung": [
+     {
+      "x": 946.375,
+      "y": 436,
+      "w": 114.125,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Gửi thông tin",
+    "khung": [
+     {
+      "x": 571.5,
+      "y": 812,
+      "w": 518,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "026_khach_06-xem-lai-va-gui-3.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Bấm “Sửa” để quay lại phần đó",
+    "khung": [
+     {
+      "x": 946.375,
+      "y": 241,
+      "w": 114.125,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Gửi thông tin",
+    "khung": [
+     {
+      "x": 571.5,
+      "y": 812,
+      "w": 518,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "027_khach_07-dong-y_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Cam kết sử dụng thông tin",
+    "khung": [
+     {
+      "x": 440,
+      "y": 206.90625,
+      "w": 560,
+      "h": 486.171875
+     }
+    ]
+   }
+  ]
+ },
+ "028_khach_07-dong-y_da-tich.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đã tích đồng ý",
+    "khung": [
+     {
+      "x": 468,
+      "y": 501.078125,
+      "w": 504,
+      "h": 80
+     }
+    ]
+   },
+   {
+    "nhan": "Bấm “Đồng ý và gửi”",
+    "khung": [
+     {
+      "x": 726,
+      "y": 601.078125,
+      "w": 246,
+      "h": 64
+     }
+    ]
+   }
+  ]
+ },
+ "029_khach_08-gui-thanh-cong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Mã vạch của mã đăng ký — đưa nhân viên quét",
+    "khung": [
+     {
+      "x": 430,
+      "y": 408.234375,
+      "w": 580,
+      "h": 204.515625
+     }
+    ]
+   }
+  ]
+ },
+ "030_cong-ty_01-dang-nhap_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đăng nhập bằng tài khoản được cấp",
+    "khung": [
+     {
+      "x": 860,
+      "y": 183.5,
+      "w": 440,
+      "h": 533
+     }
+    ]
+   }
+  ]
+ },
+ "031_cong-ty_01-dang-nhap_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Tài khoản quản lý của Vinfast",
+    "khung": [
+     {
+      "x": 901,
+      "y": 338.5,
+      "w": 358,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Đăng nhập",
+    "khung": [
+     {
+      "x": 901,
+      "y": 506.5,
+      "w": 358,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "032_cong-ty_02-danh-sach.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Số người đã gửi",
+    "khung": [
+     {
+      "x": 40,
+      "y": 211,
+      "w": 242.28125,
+      "h": 78
+     }
+    ]
+   },
+   {
+    "nhan": "Đợt khám",
+    "khung": [
+     {
+      "x": 1093,
+      "y": 143,
+      "w": 307,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "CCCD chỉ hiện 4 số cuối",
+    "khung": [
+     {
+      "x": 41,
+      "y": 471,
+      "w": 1358,
+      "h": 221
+     }
+    ]
+   }
+  ]
+ },
+ "033_cong-ty_03-tim-theo-ho-ten_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Tìm theo họ tên",
+    "khung": [
+     {
+      "x": 61,
+      "y": 358,
+      "w": 451.421875,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Lọc theo ngày gửi",
+    "khung": [
+     {
+      "x": 528.421875,
+      "y": 332,
+      "w": 409.375,
+      "h": 74
+     }
+    ]
+   }
+  ]
+ },
+ "034_cong-ty_03-tim-theo-ho-ten_da-nhap.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Gõ không cần dấu",
+    "khung": [
+     {
+      "x": 61,
+      "y": 358,
+      "w": 349.796875,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Danh sách lọc ngay",
+    "khung": [
+     {
+      "x": 41,
+      "y": 471,
+      "w": 1358,
+      "h": 109
+     }
+    ]
+   }
+  ]
+ },
+ "035_cong-ty_04-loc-ngay-gui.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Từ ngày – đến ngày",
+    "khung": [
+     {
+      "x": 426.796875,
+      "y": 332,
+      "w": 409.375,
+      "h": 74
+     }
+    ]
+   }
+  ]
+ },
+ "036_cong-ty_05-chi-tiet-nguoi-dang-ky.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Thông tin cơ bản",
+    "khung": [
+     {
+      "x": 984,
+      "y": 190,
+      "w": 432,
+      "h": 265
+     }
+    ]
+   },
+   {
+    "nhan": "Không hiển thị thông tin sức khỏe",
+    "khung": [
+     {
+      "x": 984,
+      "y": 473,
+      "w": 432,
+      "h": 126
+     }
+    ]
+   }
+  ]
+ },
+ "037_cong-ty_06-xuat-excel_hop-thoai.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Các cột trong file",
+    "khung": [
+     {
+      "x": 424,
+      "y": 353,
+      "w": 592,
+      "h": 88
+     }
+    ]
+   },
+   {
+    "nhan": "Tên file",
+    "khung": [
+     {
+      "x": 424,
+      "y": 523,
+      "w": 592,
+      "h": 50
+     }
+    ]
+   },
+   {
+    "nhan": "Tải xuống",
+    "khung": [
+     {
+      "x": 867.3125,
+      "y": 682,
+      "w": 148.6875,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "038_cong-ty_06-xuat-excel_da-tai.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đã tải file Excel",
+    "khung": [
+     {
+      "x": 40,
+      "y": 309,
+      "w": 1345,
+      "h": 70
+     }
+    ]
+   }
+  ]
+ },
+ "039_cong-ty_07-gui-duong-dan-khai-bao.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đường dẫn khai báo, sao chép",
+    "khung": [
+     {
+      "x": 424,
+      "y": 383,
+      "w": 592,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Mã QR cho nhân viên quét",
+    "khung": [
+     {
+      "x": 441,
+      "y": 494,
+      "w": 220,
+      "h": 220
+     }
+    ]
+   }
+  ]
+ },
+ "040_cong-ty_08-ho-tro.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Số điện thoại, giờ làm việc",
+    "khung": [
+     {
+      "x": 460,
+      "y": 352,
+      "w": 520,
+      "h": 196
+     }
+    ]
+   }
+  ]
+ },
+ "041_benh-vien_01-dang-nhap_trong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Đăng nhập tài khoản bệnh viện",
+    "khung": [
+     {
+      "x": 860,
+      "y": 183.5,
+      "w": 440,
+      "h": 533
+     }
+    ]
+   }
+  ]
+ },
+ "042_benh-vien_01-dang-nhap_da-dien.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Tài khoản bệnh viện",
+    "khung": [
+     {
+      "x": 901,
+      "y": 338.5,
+      "w": 358,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Đăng nhập",
+    "khung": [
+     {
+      "x": 901,
+      "y": 506.5,
+      "w": 358,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "043_benh-vien_02-danh-sach-trong-ngay.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Logo, tên bệnh viện",
+    "khung": [
+     {
+      "x": 40,
+      "y": 14,
+      "w": 258.65625,
+      "h": 102
+     }
+    ]
+   },
+   {
+    "nhan": "Ô mã: quét hoặc gõ mã",
+    "khung": [
+     {
+      "x": 853,
+      "y": 189,
+      "w": 260,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Ngày đăng ký",
+    "khung": [
+     {
+      "x": 1125,
+      "y": 189,
+      "w": 260,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Tải Excel · Tạo danh sách",
+    "khung": [
+     {
+      "x": 1021.5625,
+      "y": 278,
+      "w": 342.4375,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "044_dien-thoai_03-quet-ma_dang-quet.png": {
+  "ti_le": 2,
+  "vung": [
+   {
+    "nhan": "Camera soi mã vạch của khách",
+    "khung": [
+     {
+      "x": 16,
+      "y": 196,
+      "w": 358,
+      "h": 268.5
+     }
+    ]
+   }
+  ]
+ },
+ "045_dien-thoai_03-quet-ma_da-gui.png": {
+  "ti_le": 2,
+  "vung": [
+   {
+    "nhan": "Đã gửi mã sang máy tính",
+    "khung": [
+     {
+      "x": 16,
+      "y": 90,
+      "w": 358,
+      "h": 110
+     }
+    ]
+   }
+  ]
+ },
+ "046_benh-vien_04-tim-thay-khach.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Mã tự điền",
+    "khung": [
+     {
+      "x": 853,
+      "y": 189,
+      "w": 260,
+      "h": 48
+     }
+    ]
+   },
+   {
+    "nhan": "Thẻ khách hàng",
+    "khung": [
+     {
+      "x": 40,
+      "y": 257,
+      "w": 1345,
+      "h": 126
+     }
+    ]
+   },
+   {
+    "nhan": "Dòng được tô sáng",
+    "khung": [
+     {
+      "x": 41,
+      "y": 811.5,
+      "w": 1343,
+      "h": 57
+     }
+    ]
+   }
+  ]
+ },
+ "047_benh-vien_05-tao-danh-sach_xac-nhan.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Số người theo công ty",
+    "khung": [
+     {
+      "x": 424,
+      "y": 374,
+      "w": 592,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Đưa vào OH",
+    "khung": [
+     {
+      "x": 790.125,
+      "y": 587,
+      "w": 225.875,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "048_benh-vien_05-tao-danh-sach_dang-chay.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Tiến độ",
+    "khung": [
+     {
+      "x": 61,
+      "y": 83,
+      "w": 1303,
+      "h": 10
+     }
+    ]
+   },
+   {
+    "nhan": "Người đang xử lý",
+    "khung": [
+     {
+      "x": 41,
+      "y": 274,
+      "w": 1328,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Dừng được bất cứ lúc nào",
+    "khung": [
+     {
+      "x": 1252.703125,
+      "y": 21,
+      "w": 111.296875,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "049_benh-vien_05-tao-danh-sach_xong.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Trạng thái và PID từng người",
+    "khung": [
+     {
+      "x": 41,
+      "y": 162,
+      "w": 1328,
+      "h": 287
+     }
+    ]
+   }
+  ]
+ },
+ "051_benh-vien_07-in-phieu_chon-goi.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Chọn gói khám",
+    "khung": [
+     {
+      "x": 484,
+      "y": 459,
+      "w": 472,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "052_benh-vien_07-in-phieu_da-tao.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Phiếu đã tạo, mở bằng Word",
+    "khung": [
+     {
+      "x": 845,
+      "y": 706,
+      "w": 560,
+      "h": 174
+     }
+    ]
+   },
+   {
+    "nhan": "In phiếu khám",
+    "khung": [
+     {
+      "x": 1188.09375,
+      "y": 296,
+      "w": 178.90625,
+      "h": 48
+     }
+    ]
+   }
+  ]
+ },
+ "059_benh-vien_09-tai-excel_hop-thoai.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Mỗi công ty một file",
+    "khung": [
+     {
+      "x": 424,
+      "y": 250,
+      "w": 592,
+      "h": 56
+     }
+    ]
+   },
+   {
+    "nhan": "Nơi lưu",
+    "khung": [
+     {
+      "x": 424,
+      "y": 420,
+      "w": 592,
+      "h": 254
+     }
+    ]
+   }
+  ]
+ },
+ "060_benh-vien_09-tai-excel_da-luu.png": {
+  "ti_le": 1,
+  "vung": [
+   {
+    "nhan": "Các file đã lưu",
+    "khung": [
+     {
+      "x": 40,
+      "y": 355,
+      "w": 1345,
+      "h": 190
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,61 @@
+﻿Ảnh	Mô tả (dữ liệu giả lập)
+001_khach_01-thong-tin-ca-nhan_trong.png	Bước 1/6 · Thông tin cá nhân — màn hình trống
+002_khach_01-thong-tin-ca-nhan_chon-cong-ty.png	Bước 1/6 · Chạm ô công ty → danh sách công ty để chọn
+003_khach_01-thong-tin-ca-nhan_da-dien.png	Bước 1/6 · Thông tin cá nhân — đã điền họ tên, giới tính, ngày sinh, số điện thoại, công ty
+004_khach_02-giay-to-dia-chi_trong.png	Bước 2/6 · Giấy tờ và địa chỉ thường trú — trống
+005_khach_02-giay-to-dia-chi_chon-tinh.png	Bước 2/6 · Chọn tỉnh/thành mới (gõ không dấu để tìm nhanh)
+006_khach_02-giay-to-dia-chi_da-dien.png	Bước 2/6 · Đã điền số CCCD, ngày cấp, nơi cấp, địa chỉ thường trú
+007_khach_03-thong-tin-bo-sung_trong.png	Bước 3/6 · Thông tin bổ sung — trống
+008_khach_03-thong-tin-bo-sung_da-dien.png	Bước 3/6 · Đã điền dân tộc, nghề nghiệp, nơi ở hiện tại (khác thường trú)
+009_khach_04-tien-su-gia-dinh_trong.png	Bước 4/6 · Tiền sử gia đình — trống
+010_khach_04-tien-su-gia-dinh_da-dien.png	Bước 4/6 · Tích từng bệnh trong gia đình, “Bệnh khác” có ô ghi tên
+011_khach_04-tien-su-gia-dinh_da-dien-2.png	Bước 4/6 · Tích từng bệnh trong gia đình, “Bệnh khác” có ô ghi tên (tiếp, phần 2)
+012_khach_05a-tien-su-ban-than-phan-1_trong.png	Bước 5/6 · Tiền sử bản thân, phần 1/4 (câu 1–6) — chưa trả lời
+013_khach_05a-tien-su-ban-than-phan-1_da-dien.png	Bước 5/6 · Tiền sử bản thân, phần 1/4 (câu 1–6) — đã trả lời Có/Không
+014_khach_05a-tien-su-ban-than-phan-1_da-dien-2.png	Bước 5/6 · Tiền sử bản thân, phần 1/4 (câu 1–6) — đã trả lời Có/Không (tiếp, phần 2)
+015_khach_05b-tien-su-ban-than-phan-2_trong.png	Bước 5/6 · Tiền sử bản thân, phần 2/4 (câu 7–12) — chưa trả lời
+016_khach_05b-tien-su-ban-than-phan-2_da-dien.png	Bước 5/6 · Tiền sử bản thân, phần 2/4 (câu 7–12) — đã trả lời Có/Không
+017_khach_05b-tien-su-ban-than-phan-2_da-dien-2.png	Bước 5/6 · Tiền sử bản thân, phần 2/4 (câu 7–12) — đã trả lời Có/Không (tiếp, phần 2)
+018_khach_05c-tien-su-ban-than-phan-3_trong.png	Bước 5/6 · Tiền sử bản thân, phần 3/4 (câu 13–17) — chưa trả lời
+019_khach_05c-tien-su-ban-than-phan-3_da-dien.png	Bước 5/6 · Tiền sử bản thân, phần 3/4 (câu 13–17) — đã trả lời Có/Không
+020_khach_05c-tien-su-ban-than-phan-3_da-dien-2.png	Bước 5/6 · Tiền sử bản thân, phần 3/4 (câu 13–17) — đã trả lời Có/Không (tiếp, phần 2)
+021_khach_05d-tien-su-ban-than-phan-4_trong.png	Bước 5/6 · Tiền sử bản thân, phần 4/4 (câu 18–22) — chưa trả lời
+022_khach_05d-tien-su-ban-than-phan-4_da-dien.png	Bước 5/6 · Tiền sử bản thân, phần 4/4 (câu 18–22) — đã trả lời Có/Không
+023_khach_05d-tien-su-ban-than-phan-4_da-dien-2.png	Bước 5/6 · Tiền sử bản thân, phần 4/4 (câu 18–22) — đã trả lời Có/Không (tiếp, phần 2)
+024_khach_06-xem-lai-va-gui.png	Bước 6/6 · Xem lại toàn bộ thông tin trước khi gửi
+025_khach_06-xem-lai-va-gui-2.png	Bước 6/6 · Xem lại toàn bộ thông tin trước khi gửi (tiếp, phần 2)
+026_khach_06-xem-lai-va-gui-3.png	Bước 6/6 · Xem lại toàn bộ thông tin trước khi gửi (tiếp, phần 3)
+027_khach_07-dong-y_trong.png	Hộp “Đồng ý sử dụng thông tin” — chưa tích
+028_khach_07-dong-y_da-tich.png	Tích “Tôi đã đọc và đồng ý” → nút “Đồng ý và gửi” bật
+029_khach_08-gui-thanh-cong.png	Gửi thành công · mã vạch của mã đăng ký để đưa nhân viên quét
+030_cong-ty_01-dang-nhap_trong.png	Quản lý công ty · Màn đăng nhập — trống
+031_cong-ty_01-dang-nhap_da-dien.png	Quản lý công ty · Đã nhập tên đăng nhập và mật khẩu
+032_cong-ty_02-danh-sach.png	Danh sách nhân viên Vinfast đã gửi khai báo (CCCD chỉ hiện 4 số cuối, không có thông tin sức khỏe)
+033_cong-ty_03-tim-theo-ho-ten_trong.png	Ô “Tìm theo họ tên” và lọc “Ngày gửi” — chưa nhập
+034_cong-ty_03-tim-theo-ho-ten_da-nhap.png	Gõ “nguyen van” (không cần dấu) → lọc ngay danh sách
+035_cong-ty_04-loc-ngay-gui.png	Lọc theo khoảng ngày gửi
+036_cong-ty_05-chi-tiet-nguoi-dang-ky.png	Bấm tên → xem chi tiết người đăng ký (thông tin sức khỏe không hiển thị cho công ty)
+037_cong-ty_06-xuat-excel_hop-thoai.png	Xuất Excel → hộp xác nhận: số dòng, các cột, tên file
+038_cong-ty_06-xuat-excel_da-tai.png	Đã tải file Excel danh sách
+039_cong-ty_07-gui-duong-dan-khai-bao.png	Gửi đường dẫn khai báo: sao chép đường dẫn hoặc mã QR cho nhân viên chưa đăng ký
+040_cong-ty_08-ho-tro.png	Hỗ trợ: số điện thoại và giờ làm việc của phòng khám
+041_benh-vien_01-dang-nhap_trong.png	Bệnh viện · Màn đăng nhập — trống
+042_benh-vien_01-dang-nhap_da-dien.png	Bệnh viện · Đã nhập tên đăng nhập và mật khẩu
+043_benh-vien_02-danh-sach-trong-ngay.png	Danh sách đăng ký khám trong ngày, mọi công ty · ô tìm mã đang trống, chờ quét
+044_dien-thoai_03-quet-ma_dang-quet.png	Điện thoại của nhân viên mở trang quét, camera soi mã vạch trên màn hình của khách
+045_dien-thoai_03-quet-ma_da-gui.png	Điện thoại đọc được mã KS-0007 và gửi sang máy tính
+046_benh-vien_04-tim-thay-khach.png	Máy tính tự điền KS-0007, hiện thẻ khách hàng và tô sáng dòng trong danh sách
+047_benh-vien_05-tao-danh-sach_xac-nhan.png	Tạo danh sách → hộp xác nhận: số người sẽ đưa vào OH theo công ty
+048_benh-vien_05-tao-danh-sach_dang-chay.png	RPA đang đưa từng người vào OH (chạy nền, không cần mở RPA_OHDemo.exe)
+049_benh-vien_05-tao-danh-sach_xong.png	Xong: mỗi người một trạng thái và PID do OH cấp
+050_benh-vien_06-ho-so-tren-oh.png	Hồ sơ NEW000006 vừa được tạo trên OH (OHDemo)
+051_benh-vien_07-in-phieu_chon-goi.png	In phiếu khám → chọn gói (form Nam/Nữ theo giới tính đã khai)
+052_benh-vien_07-in-phieu_da-tao.png	Đã tạo phiếu khám KS-0007 · PID NEW000006 và mở bằng Word
+053_benh-vien_08-phieu_trang-1.png	Phiếu khám trang 1: danh mục gói khám, PID NEW000006
+054_benh-vien_08-phieu_trang-2.png	Phiếu khám trang 2: phiếu sàng lọc — PID, họ tên, ngày sinh, giới tính, số điện thoại, địa chỉ
+055_benh-vien_08-phieu_trang-2-phong-to.png	Trang 2 phóng to: phần thông tin cá nhân đã điền
+056_benh-vien_08-phieu_trang-4.png	Phiếu khám trang 4: giấy khám sức khỏe — hành chính, tiền sử gia đình, 22 câu tiền sử bản thân
+057_benh-vien_08-phieu_trang-4-phong-to.png	Trang 4 phóng to: thông tin hành chính đã điền
+058_benh-vien_08-phieu_trang-5.png	Phiếu khám trang 5: lời cam đoan và tên người đề nghị khám
+059_benh-vien_09-tai-excel_hop-thoai.png	Tải Excel → mỗi công ty một file, chọn nơi lưu
+060_benh-vien_09-tai-excel_da-luu.png	Đã lưu các file Excel vào thư mục web bung của hôm nay

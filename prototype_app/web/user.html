@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mô phỏng quầy tự in phiếu khám</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="user.css">
+</head>
+<body>
+<header class="dau">
+  <img class="logo" src="logo-vinmec.png" alt="Vinmec">
+  <h1>Mô phỏng quầy tự in phiếu khám</h1>
+</header>
+<main class="hai-man">
+  <section class="man" aria-labelledby="t1">
+    <h2 id="t1"><span class="so">1</span> Máy quét</h2>
+    <div class="khung" id="khung1">
+      <img id="hinh" alt="Hình từ camera điện thoại" hidden>
+      <div class="vach" id="vach" aria-hidden="true" hidden></div>
+      <div class="cho" id="cho"></div>
+    </div>
+    <p class="an" id="tt1" role="status" aria-live="polite"></p>
+  </section>
+  <section class="man" aria-labelledby="t2">
+    <h2 id="t2"><span class="so">2</span> Màn hình xác nhận thông tin</h2>
+    <div class="khung kiosk" id="khung2">
+      <iframe id="kiosk" src="/kiosk?mo_phong=1" title="Màn hình xác nhận thông tin"></iframe>
+    </div>
+  </section>
+</main>
+<div class="phu-nen" id="phieu" hidden>
+  <div class="hop" role="dialog" aria-modal="true" aria-labelledby="t3">
+    <div class="hop-dau"><h2 id="t3">Phiếu in ra (mô phỏng máy in)</h2><button type="button" id="dong" aria-label="Đóng">Đóng</button></div>
+    <iframe id="pdf" title="Phiếu khám đã in"></iframe>
+  </div>
+</div>
+<script src="qr.js"></script>
+<script src="user.js"></script>
+</body>
+</html>
