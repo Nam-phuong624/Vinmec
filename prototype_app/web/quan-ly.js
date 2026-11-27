@@ -168,7 +168,6 @@ const moOv = (ov, sel) => { S.zaloLoi = ''; S.opener = document.activeElement &&
 const dongOv = () => { S.ov = 'none'; render(); };
 
 function loginView() {
-  const ht = S.info.ho_tro;
   const li = (t) => h('li', {}, ic('check', 22, 2.4), t);
   const submit = async (ev) => {
     ev.preventDefault();
@@ -188,7 +187,7 @@ function loginView() {
   };
   return h('div', { class: 'login' },
     h('section', { class: 'intro', 'aria-label': 'Giới thiệu' },
-      h('div', { class: 'chip' }, logo(84)),
+      h('div', { class: 'logo-chip' }, logo(84)),
       h('div', {}, h('h1', {}, 'Quản lý đăng ký khám sức khỏe'), h('p', { class: 'sub' }, 'Dành cho bệnh viện và người quản lý của công ty khách hàng.'),
         h('ul', {}, li('Xem danh sách nhân viên đã gửi khai báo'), li('Xuất Excel để đối chiếu với danh sách công ty'), li('Gửi đường dẫn khai báo cho người chưa đăng ký'))),
       h('p', { class: 'priv' }, ic('lock', 20, 2), 'Thông tin sức khỏe của người lao động không hiển thị cho công ty.')),
@@ -202,10 +201,7 @@ function loginView() {
           h('div', { class: 'pw' },
             h('input', { id: 'matkhau', class: 'in', type: S.pw ? 'text' : 'password', autocomplete: 'current-password', 'aria-invalid': S.loginErr ? 'true' : null }),
             h('button', { type: 'button', class: 'ico', id: 'b-pw', 'aria-label': S.pw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu', onclick: () => { S.tendn = document.getElementById('tendn').value; const mk = document.getElementById('matkhau').value; S.pw = !S.pw; render(); const m = document.getElementById('matkhau'); m.value = mk; } }, ic(S.pw ? 'eyeoff' : 'eye', 22, 2)))),
-        h('button', { type: 'submit', class: 'btn', style: 'width:100%', disabled: S.busy }, S.busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
-        h('div', { class: 'help' }, h('b', {}, 'Quên mật khẩu?'),
-          h('p', {}, 'Gọi phòng khám để được cấp lại: ', h('a', { href: 'tel:' + ht.dien_thoai.replace(/\s+/g, '') }, h('b', {}, ht.dien_thoai))),
-          h('p', {}, ht.gio_lam_viec)))));
+        h('button', { type: 'submit', class: 'btn', style: 'width:100%', disabled: S.busy }, S.busy ? 'Đang đăng nhập…' : 'Đăng nhập'))));
 }
 
 function trangSo(cur, total) {
