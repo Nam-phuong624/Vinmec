@@ -35,7 +35,7 @@
     loi: '<circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.01"/>',
   };
 
-  function hien(...nodes) { man.replaceChildren(...nodes); giuTieuDiem(); }
+  function hien(...nodes) { man.replaceChildren(...nodes.filter((n) => n != null)); giuTieuDiem(); }
   function hetHen() { clearTimeout(hen); clearInterval(demNguoc); hen = null; demNguoc = null; }
   function quayVe(giay) { hetHen(); hen = setTimeout(manCho, giay * 1000); }
 
@@ -63,18 +63,19 @@
   function manThongTin(t) {
     hetHen(); hienTai = t; dangBan = false;
     const o = (nhan, giaTri, rong) => h('div', { class: rong ? 'rong' : null }, h('dt', {}, nhan), h('dd', {}, giaTri || '—'));
-    const nutDung = h('button', { type: 'button', class: 'dung', id: 'k-in', onclick: inPhieu }, ic(IC.in), 'Đúng – In phiếu');
-    const nutSai = h('button', { type: 'button', class: 'sai', id: 'k-sai', onclick: baoSai }, ic(IC.nguoi), 'Chưa đúng – Gặp nhân viên');
+    // mô phỏng (/user): một nút duy nhất, hiện đủ thông tin để khách kiểm tra
+    const nutDung = h('button', { type: 'button', class: 'dung', id: 'k-in', onclick: inPhieu }, ic(IC.in), MO_PHONG ? 'Thông tin chính xác và in phiếu' : 'Đúng – In phiếu');
+    const nutSai = MO_PHONG ? null : h('button', { type: 'button', class: 'sai', id: 'k-sai', onclick: baoSai }, ic(IC.nguoi), 'Chưa đúng – Gặp nhân viên');
     const dem = h('progress', { max: CHO_GIAY, value: CHO_GIAY });
     const chu = h('span', {}, `Tự quay lại sau ${CHO_GIAY} giây`);
     hien(
       h('article', { class: 'the', 'aria-label': 'Thông tin đăng ký' },
         h('p', { class: 'ho-ten', id: 'k-ten' }, t.ho_ten),
         h('p', { class: 'ma' }, `Mã đăng ký ${t.ma}` + (t.cong_ty ? ` · ${t.cong_ty}` : '') + (t.goi ? ` · ${t.goi}` : '')),
-        h('dl', {}, o('Năm sinh', t.nam_sinh), o('Số điện thoại', t.so_dien_thoai), o('Số CCCD', t.cccd), o('Giới tính', t.gioi_tinh), o('Địa chỉ', t.dia_chi, true)),
+        h('dl', {}, (t.ngay_sinh ? o('Ngày sinh', t.ngay_sinh) : o('Năm sinh', t.nam_sinh)), o('Số điện thoại', t.so_dien_thoai), o('Số CCCD', t.cccd), o('Giới tính', t.gioi_tinh), o('Địa chỉ', t.dia_chi, true)),
         t.da_in ? h('p', { class: 'ghi' }, `Phiếu đã được in lúc ${t.da_in.slice(11, 16)} ngày ${t.da_in.slice(8, 10)}/${t.da_in.slice(5, 7)}. Bấm “In phiếu” nếu cần in lại.`) : null,
         !t.day_du ? h('p', { class: 'ghi' }, 'Để bảo vệ thông tin, một phần số CCCD, số điện thoại và số nhà được ẩn.') : null),
-      h('p', { class: 'hoi' }, 'Thông tin trên có đúng không?'),
+      MO_PHONG ? null : h('p', { class: 'hoi' }, 'Thông tin trên có đúng không?'),
       h('div', { class: 'nut' }, nutDung, nutSai),
       h('p', { class: 'dem' }, chu, dem));
     let con = CHO_GIAY;
@@ -103,7 +104,7 @@
     if (dangBan) return;
     dangBan = true; hetHen(); manDangTim();
     try {
-      const t = await (await goi('/api/kiosk/tra-cuu?ma=' + encodeURIComponent(ma))).json();
+      const t = await (await goi('/api/kiosk/tra-cuu?ma=' + encodeURIComponent(ma) + (MO_PHONG ? '&mo_phong=1' : ''))).json();
       manThongTin(t);
     } catch (e) {
       if (e.status === 404) manBao('loi', 'Không tìm thấy mã đăng ký', h('p', { class: 'phu' }, 'Vui lòng kiểm tra lại mã vạch, hoặc gặp nhân viên tại quầy tiếp đón.'));

@@ -222,7 +222,7 @@ Khách quét mã vạch đăng ký ở máy kiosk → màn hình chữ lớn hi�
 Mở `http://127.0.0.1:8000/user` **trên máy chạy server** để trình diễn toàn bộ thao tác của khách mà không cần máy quét, màn hình kiosk và máy in thật. Trang có hai màn hình nhỏ:
 
 - **Màn hình 1 · Máy quét**: hình trực tiếp từ **camera điện thoại**. Chạy server với `--dien-thoai`, rồi dùng điện thoại (cùng Wi-Fi) quét mã QR hiện trong màn hình 1 (đường dẫn `https://<IP>:8443/camera?c=<mã>` cũng in ra khi server khởi động). Trình duyệt hỏi quyền camera: chọn Cho phép. Điện thoại gửi khoảng 4–5 hình/giây; máy chủ đọc mã vạch trong hình và chuyển mã sang màn hình 2.
-- **Màn hình 2 · Màn hình xác nhận thông tin**: chính trang kiosk 1920×1080 thu nhỏ. Mã vừa quét hiện thông tin khách; bấm trực tiếp **Đúng – In phiếu** hoặc **Chưa đúng – Gặp nhân viên**. Khi in, **không gửi ra máy in**: trang hiện tờ phiếu (PDF trang 1) trong khung “Phiếu in ra”.
+- **Màn hình 2 · Màn hình xác nhận thông tin**: chính trang kiosk 1920×1080 thu nhỏ. Mã vừa quét hiện **đầy đủ** thông tin khách (ngày sinh, số điện thoại, số CCCD, địa chỉ có số nhà — không che như kiosk thật) để kiểm tra; chỉ có một nút **Thông tin chính xác và in phiếu**. Khi in, **không gửi ra máy in**: trang hiện tờ phiếu (PDF trang 1) trong khung “Phiếu in ra”.
 - Cùng một mã nằm trong khung hình chỉ tính một lần quét trong 6 giây. Hình từ camera chỉ giữ khung mới nhất trong bộ nhớ, không lưu ra đĩa. Mã ghép camera đổi mỗi lần khởi động server.
 - Trang `/user` và các API `/api/mo-phong/*` chỉ dùng trên máy chạy server; điện thoại ghép camera chỉ gửi được hình, không mở được trang khai báo, kiosk hay quản lý.
 

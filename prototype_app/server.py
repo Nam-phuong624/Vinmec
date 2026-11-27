@@ -1520,14 +1520,17 @@ def lan_in_kiosk(ma):
 KIOSK_CHUA_XN = "Quý khách chưa được công ty xác nhận vào danh sách khám. Vui lòng gặp nhân viên tại quầy."
 
 
-def kiosk_thong_tin(rec):
-    """Thông tin hiện trên màn hình kiosk (mặc định đã che bớt)."""
+def kiosk_thong_tin(rec, mo_phong=False):
+    """Thông tin hiện trên màn hình kiosk (mặc định đã che bớt).
+    mo_phong=True (kiosk trong trang /user, chỉ máy chạy server): hiện đủ ngày sinh, SĐT, CCCD, số nhà để kiểm tra."""
     cn, gt = rec.get("ca_nhan") or {}, rec.get("giay_to") or {}
     o = (rec.get("bo_sung") or {}).get("noi_o_hien_tai") or gt.get("thuong_tru") or {}
-    day_du = bool(doc_cau_hinh().get("kiosk_hien_day_du"))
+    day_du = mo_phong or bool(doc_cau_hinh().get("kiosk_hien_day_du"))
+    ns = str(cn.get("ngay_sinh", ""))
     cccd, sdt = str(gt.get("cccd", "")), str(cn.get("so_dien_thoai", ""))
     phan = [o.get("so_nha_duong") if day_du else "", o.get("phuong_xa"), o.get("tinh")]
-    return {"ma": rec.get("ma", ""), "ho_ten": cn.get("ho_ten", ""), "nam_sinh": str(cn.get("ngay_sinh", ""))[:4],
+    return {"ma": rec.get("ma", ""), "ho_ten": cn.get("ho_ten", ""), "nam_sinh": ns[:4],
+            "ngay_sinh": f"{ns[8:10]}/{ns[5:7]}/{ns[:4]}" if mo_phong and len(ns) >= 10 else "",
             "gioi_tinh": cn.get("gioi_tinh", ""),
             "so_dien_thoai": sdt if day_du else (f"{sdt[:4]} *** {sdt[-3:]}" if len(sdt) >= 8 else sdt),
             "cccd": cccd if day_du else ("•" * max(0, len(cccd) - 4) + cccd[-4:]),
@@ -2014,7 +2017,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"loi": "Không tìm thấy mã đăng ký này"}, HTTPStatus.NOT_FOUND)
             if not goi_cua(rec):
                 return self._json({"loi": KIOSK_CHUA_XN, "chua_xac_nhan": True}, HTTPStatus.CONFLICT)
-            return self._json(kiosk_thong_tin(rec))
+            mo_phong = parse_qs(urlparse(self.path).query).get("mo_phong", [""])[0] == "1"
+            return self._json(kiosk_thong_tin(rec, mo_phong))
         if not self._cung_nguon():
             return self._json({"loi": "Yêu cầu không hợp lệ"}, HTTPStatus.FORBIDDEN)
         body = self._doc_json()

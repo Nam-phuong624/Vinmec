@@ -504,7 +504,7 @@ async function quayKiosk(m, goc, ma, anh) {
     await doi(async () => { if (cam.exitCode != null) throw new Error('Camera giả lập dừng: ' + ra.trim()); return m.ev(`!document.getElementById('hinh').hidden`); }, 'hình từ camera', 30);
     await doi(() => kiosk(`(d)=>(d.getElementById('man').innerText||'').includes(${JSON.stringify(ma)})`), 'kiosk hiện thông tin khách', 40);
     await m.noi(T, `Máy quét đọc được mã ${ma} → màn hình hiện thông tin chính của khách (đã che bớt)`); await nghi(5500);
-    await m.noi(T, 'Thông tin đúng: khách bấm “Đúng – In phiếu”'); await nghi(1500);
+    await m.noi(T, 'Khách kiểm tra thông tin và bấm “Thông tin chính xác và in phiếu”'); await nghi(1500);
     await m.ev(`(()=>{const f=document.getElementById('kiosk'),e=f.contentWindow.document.getElementById('k-in'),r=e.getBoundingClientRect(),q=f.getBoundingClientRect(),s=q.width/1920;
       const v=document.createElement('div');v.className='demo-vong';v.style.left=(q.left+(r.left+r.width/2)*s)+'px';v.style.top=(q.top+(r.top+r.height/2)*s)+'px';
       document.documentElement.appendChild(v);setTimeout(()=>v.remove(),900)})()`);
