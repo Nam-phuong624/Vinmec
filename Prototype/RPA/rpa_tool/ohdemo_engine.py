@@ -316,6 +316,9 @@ class OhDemoRPA:
         if rec['address']:
             if rec['address_parts'] is None:
                 manual.append('Địa chỉ không tách được: "' + rec['address'] + '"')
+            elif not rec['address_parts'][1]:
+                # OH bắt buộc cả Tỉnh/Thành phố lẫn Phường/Xã khi thêm địa chỉ; địa chỉ chỉ có 2 phần thì không có Phường/Xã để điền.
+                manual.append('Địa chỉ thiếu Phường/Xã (OH bắt buộc): "' + rec['address'] + '"')
             else:
                 province, ward, street = rec['address_parts']
                 formatted = ', '.join(p for p in (street, ward, province) if p)
@@ -350,7 +353,7 @@ class OhDemoRPA:
             bad.append(f'Title: OH="{cur["title"]}" ≠ Excel="{rec["title"]}"')
         if rec['nationality'] and cur['nationality'] != rec['nationality'] and 'Nationality' not in skip:
             bad.append(f'Quốc tịch: OH="{cur["nationality"]}" ≠ Excel="{rec["nationality"]}"')
-        if rec['address'] and rec['address_parts'] is not None:
+        if rec['address'] and rec['address_parts'] is not None and rec['address_parts'][1]:     # thiếu Phường/Xã: đã báo cần điền tay
             province, ward, street = rec['address_parts']
             if ', '.join(x for x in (street, ward, province) if x) not in cur['addresses']:
                 bad.append('Địa chỉ chưa có trong hồ sơ')

@@ -5,7 +5,7 @@
 ## Chạy
 
 1. Mở `OHDemo.exe`.
-2. Đặt file Excel vào `ds bung\DD-MM-YYYY\` (ngày trùng ngày hệ thống). Chương trình tìm thư mục `ds bung` ở cạnh file exe hoặc các thư mục cha gần nhất (có thể đặt biến `DS_BUNG_DIR`).
+2. Đặt file Excel vào `web bung\DD-MM-YYYY\` (ngày trùng ngày hệ thống; tool `DS_bung_tool.xlsm` tự xuất file vào đây). Chương trình tìm thư mục `web bung` (hoặc `ds bung` cũ) ở cạnh file exe hoặc các thư mục cha gần nhất; nếu có cả hai thì dùng thư mục đã có thư mục của ngày hôm nay (có thể đặt biến `DS_BUNG_DIR`).
 3. Mở `RPA_OHDemo.exe`. RPA chờ OHDemo, nạp file mới nhất trong thư mục ngày rồi tự chạy nền (có nút Chạy RPA / Dừng / Nạp lại danh sách).
 
 Từ mã nguồn: `python .\scripts\start.py` (cần `pip install -r requirements.txt`).
@@ -18,7 +18,7 @@ Từ mã nguồn: `python .\scripts\start.py` (cần `pip install -r requirement
    - **Trùng họ tên và năm sinh nhưng khác ngày/tháng sinh:** có thể là người khác hoặc nhập sai ngày, RPA **không tự ghi đè và không tạo hồ sơ mới**; ghi lỗi để người duyệt xử lý tay.
    - **Không có hồ sơ nào trùng năm sinh:** tạo bệnh nhân mới (chỉ nhập tên, năm sinh, SĐT) → OH cấp PID → bổ sung các trường còn lại ở trang Edit → Save.
    - **Nhiều hồ sơ cùng tên và năm sinh**, hoặc **trùng tên + SĐT nhưng khác năm sinh:** không đoán, ghi lỗi để xử lý tay.
-3. Địa chỉ Excel tách theo dấu phẩy (cấp cuối = tỉnh/thành, áp chót = phường/xã). Địa chỉ mới **được thêm** nếu chưa có, không xóa địa chỉ cũ. Địa chỉ chỉ có 1 phần thì "Cần điền tay".
+3. Địa chỉ Excel tách theo dấu phẩy (cấp cuối = tỉnh/thành, áp chót = phường/xã; địa chỉ chỉ có 2 phần mà phần đầu bắt đầu bằng "Xã/Phường/Thị trấn/P./X./TT." thì phần đầu là phường/xã). Địa chỉ mới **được thêm** nếu chưa có, không xóa địa chỉ cũ. Địa chỉ chỉ có 1 phần, hoặc chỉ có 2 phần (thiếu Phường/Xã mà OH bắt buộc) thì "Cần điền tay"; các trường khác vẫn được lưu.
 4. Trường Excel trống thì không ghi đè dữ liệu có sẵn trong OH. Quốc tịch/ngôn ngữ/dân tộc/nghề nghiệp chỉ điền khi Excel có (hiện chỉ Nationality).
 
 ## Kết quả

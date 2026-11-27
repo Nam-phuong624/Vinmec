@@ -1,4 +1,5 @@
 """Đọc danh sách bung gói của ngày hiện tại từ ds bung/DD-MM-YYYY/. Không ghi vào file nguồn."""
+import re
 import unicodedata
 from datetime import date, datetime
 from pathlib import Path
@@ -8,6 +9,7 @@ from shared.paths import DS_BUNG
 
 
 ERROR_FILE = 'ds lỗi.xlsx'
+REPORT_PREFIX = 'bao_cao_'      # báo cáo do RPA ghi vào thư mục ngày (thay đổi / đối soát / khôi phục): không phải danh sách bung
 
 
 def write_errors(folder: Path, header: list[str], items: list[tuple[dict, str]]) -> Path | None:
@@ -49,7 +51,7 @@ def find_daily_file(day: date | None = None, base: Path = DS_BUNG) -> Path:
     folder = day_folder(day, base)
     if not folder.is_dir():
         raise ReviewRequired(f'Chưa có thư mục của ngày hôm nay: {folder}')
-    files = [p for p in folder.glob('*.xlsx') if not p.name.startswith('~$') and p.name != ERROR_FILE]
+    files = [p for p in folder.glob('*.xlsx') if not p.name.startswith(('~$', REPORT_PREFIX)) and p.name != ERROR_FILE]
     if not files:
         raise ReviewRequired(f'Thư mục {folder} chưa có file .xlsx.')
     return max(files, key=lambda p: (p.stat().st_mtime, p.name))
@@ -93,16 +95,23 @@ def read_daily(path: str | Path) -> tuple[list[str], list[dict]]:
         book.close()
 
 
+_WARD_PREFIX = re.compile(r'^(xã|phường|thị trấn)\s+\S|^(p|x|tt)\.\s*\S', re.IGNORECASE)
+
+
 def parse_address(text: str):
     """Tách địa chỉ tự do thành (tỉnh/thành, phường/xã, số nhà/đường). Trả None nếu không tách được.
 
     Quy ước: các cấp ngăn cách bằng dấu phẩy, cấp cuối là tỉnh/thành, cấp áp chót là phường/xã.
-    Chỉ có 2 phần: phường/xã để trống. Không suy diễn địa giới và không chuyển đổi địa chỉ sau sáp nhập.
+    Chỉ có 2 phần: nếu phần đầu mở đầu bằng "Xã/Phường/Thị trấn" (hoặc P., TT., X.) thì đó là phường/xã (số nhà để trống);
+    ngược lại phần đầu là số nhà/thôn và phường/xã để trống. Chỉ nhận theo tiền tố chữ, không suy diễn địa giới
+    và không chuyển đổi địa chỉ sau sáp nhập.
     """
     parts = [p.strip() for p in str(text or '').split(',') if p.strip()]
     if len(parts) >= 3:
         return parts[-1], parts[-2], ', '.join(parts[:-2])
     if len(parts) == 2:
+        if _WARD_PREFIX.match(parts[0]):
+            return parts[1], parts[0], ''
         return parts[1], '', parts[0]
     return None
 

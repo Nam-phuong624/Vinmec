@@ -1,6 +1,6 @@
 # In phiếu khám sức khỏe theo CCCD
 
-Quét CCCD → đối chiếu CCCD với danh sách bung của **ngày hôm nay** (`ds bung\DD-MM-YYYY\*.xlsx`) → chọn đúng 1 trong 4 form → điền trang 1 và trang 4 → (tùy chọn) in.
+Quét CCCD → đối chiếu CCCD với danh sách bung của **ngày hôm nay** (`web bung\DD-MM-YYYY\*.xlsx`) → chọn đúng 1 trong 4 form → điền trang 1 và trang 4 → (tùy chọn) in.
 
 ## Thành phần
 
@@ -30,9 +30,9 @@ Các giá trị mặc định (nơi cấp, đối tượng, lý do) có thể đ
 
 ## Cách dùng
 
-1. Mở `In_Phieu.exe` (ds bung của ngày phải có file .xlsx; tìm thư mục `ds bung` cạnh exe hoặc các thư mục cha, hoặc đặt `DS_BUNG_DIR`).
+1. Mở `In_Phieu.exe` (ds bung của ngày phải có file .xlsx; tìm thư mục `web bung` (hoặc `ds bung` cũ) cạnh exe hoặc các thư mục cha, hoặc đặt `DS_BUNG_DIR`).
 2. Đặt con trỏ ở ô quét, quét CCCD (chuỗi QR `CCCD|CMND cũ|Họ tên|DDMMYYYY|Giới tính|Địa chỉ|Ngày cấp`) hoặc gõ 12 số CCCD, nhấn Enter.
-3. Form lưu ở `ds bung\<ngày>\phieu_in\<dòng>_<tên không dấu>.docx` và **tự mở trong Word** (ô "Tự mở file Word để kiểm tra", mặc định bật). Kiểm tra thông tin rồi in bằng Ctrl+P của Word, hoặc bấm **In phiếu này**; tick **Tự in ngay** (mặc định tắt) để bỏ qua bước kiểm tra.
+3. Form lưu ở `web bung\<ngày>\phieu_in\<dòng>_<tên không dấu>.docx` và **tự mở trong Word** (ô "Tự mở file Word để kiểm tra", mặc định bật). Kiểm tra thông tin rồi in bằng Ctrl+P của Word, hoặc bấm **In phiếu này**; tick **Tự in ngay** (mặc định tắt) để bỏ qua bước kiểm tra.
 - **📱 Ghép điện thoại quét CCCD…** (Android, cùng cơ chế với `demo - ql vật tư`): máy tính chạy server HTTPS (chứng chỉ tự ký, cổng 8743) + HTTP localhost (cổng 8780, dùng với `adb reverse`) và hiện QR ghép đôi. Trên điện thoại mở QR/đường dẫn → Chrome báo "không an toàn" → Nâng cao → Tiếp tục → **Bật camera** → đưa mã QR mặt sau CCCD vào khung. Chuỗi QR gửi về máy tính, máy tính đối chiếu CCCD, điền form, mở Word; kết quả (họ tên, form, hoặc lỗi) hiện lại trên điện thoại. Mỗi phiên có token riêng; chuỗi QR chỉ nằm trong bộ nhớ, không ghi log. Mở sẵn hộp ghép đôi khi khởi động: `In_Phieu.exe --ghep-doi`.
   - **Thông tin điền:** họ tên, ngày sinh, giới tính, số CCCD, địa chỉ, ngày cấp lấy **từ thẻ**; số điện thoại, PID, tên công ty (nơi làm việc) và gói khám bổ sung **từ ds bung** theo CCCD. Thẻ và ds bung lệch họ tên/ngày sinh/giới tính thì vẫn tạo file nhưng không tự in.
   - Cổng 8743 phải được Windows Firewall cho phép (mạng riêng): lần đầu Windows sẽ hỏi; hoặc chạy bằng quyền Admin: `netsh advfirewall firewall add rule name="In_Phieu 8743" dir=in action=allow protocol=TCP localport=8743 profile=private`. Đổi cổng bằng biến môi trường `IN_PHIEU_HTTPS_PORT`, `IN_PHIEU_HTTP_PORT`.
@@ -49,7 +49,7 @@ Các giá trị mặc định (nơi cấp, đối tượng, lý do) có thể đ
 - Cách đổi: khớp (tỉnh, huyện, xã) với cột `xa_cu`; nếu không có thì khớp với cột `qua_don_vi` (tên trung gian của xã đổi tên 2 lần); kết quả là `xa_moi`/`tinh_moi`. Địa chỉ đã là tên mới (`..., Xã, Tỉnh`) thì giữ nguyên. Huyện sai/thiếu vẫn thử khớp theo xã + tỉnh nếu ra đúng một xã mới.
 - Xã cũ bị chia cho **nhiều xã mới** thì không đoán: để trống xã/tỉnh mới, ghi các khả năng ở cột Ghi chú. Không tìm thấy trong bảng cũng để trống và ghi trạng thái. Khi đó phiếu giữ nguyên địa chỉ trên thẻ như trước.
 - Khi đổi được, trang 4 điền Tỉnh/Thành, Phường/Xã mới (bỏ trống số nhà) và trang 2 điền địa chỉ `Xã, Tỉnh`.
-- **Excel tổng** `ds bung/tong_hop_quet_cccd.xlsx` (đổi bằng biến `TONG_HOP_XLSX`; thư mục `ds bung` không đưa lên Git): mỗi lần quét thêm một dòng gồm STT, thời gian quét, số CCCD, họ tên, ngày sinh, giới tính, ngày cấp, xã/phường mới, tỉnh/thành mới, trạng thái địa chỉ, ghi chú. Quét mà CCCD không có trong ds bung vẫn được ghi (ghi chú nêu lý do). Nếu file đang mở trong Excel thì dòng được giữ lại và ghi bù ở lần quét sau: đóng file khi quét.
+- **Excel tổng** `web bung/tong_hop_quet_cccd.xlsx` (nằm trong thư mục `web bung` / `ds bung` đang dùng; đổi bằng biến `TONG_HOP_XLSX`; hai thư mục này không đưa lên Git): mỗi lần quét thêm một dòng gồm STT, thời gian quét, số CCCD, họ tên, ngày sinh, giới tính, ngày cấp, xã/phường mới, tỉnh/thành mới, trạng thái địa chỉ, ghi chú. Quét mà CCCD không có trong ds bung vẫn được ghi (ghi chú nêu lý do). Nếu file đang mở trong Excel thì dòng được giữ lại và ghi bù ở lần quét sau: đóng file khi quét.
 - Tìm file bảng đổi tên: biến `DIA_CHI_CSV`, hoặc `du-lieu/tat-ca.csv` cạnh exe, hoặc `mapping địa chỉ/du-lieu/tat-ca.csv` ở thư mục cha. Khi build exe thêm `--add-data "<đường dẫn tuyệt đối>/tat-ca.csv;du-lieu" --hidden-import dia_chi_moi`.
 - Kiểm thử: `python test_dia_chi_moi.py`.
 
