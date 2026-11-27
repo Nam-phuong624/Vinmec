@@ -283,7 +283,7 @@ def luu_khai_bao(payload):
 
 # ---------------------------------------------------------------- danh sách khám do công ty nhập + mã khám riêng từng người
 # Công ty nhập danh sách (họ tên, ngày sinh, giới tính, số điện thoại). Mỗi người có MÃ KHÁM (hiện trên trang công ty,
-# ví dụ MK-7KQ4MX) tạo từ họ tên + ngày sinh + số điện thoại (HMAC với khóa bí mật: cùng người thì cùng mã, không đoán
+# chỉ gồm chữ và số, không dấu gạch, ví dụ MK7KQ4MX) tạo từ họ tên + ngày sinh + số điện thoại (HMAC với khóa bí mật: cùng người thì cùng mã, không đoán
 # được từ thông tin cá nhân) và một CHUỖI ĐƯỜNG DẪN ngẫu nhiên riêng (12 ký tự, không suy ra được mã). Mã chỉ dùng cho
 # đợt khám hiện tại (cau_hinh.json "dot_kham"); đổi đợt thì mã hết hiệu lực. Mỗi mã khai được nhiều lần: lần sau thay
 # bản khai trước (giữ nguyên mã đăng ký KS-xxxx).
@@ -311,6 +311,9 @@ def doc_ds():
     if not isinstance(d, dict):
         d = {}
     d.setdefault("nguoi", [])
+    for p in d["nguoi"]:                        # mã khám cũ dạng MK-XXXXXX -> MKXXXXXX (mã chỉ gồm chữ và số)
+        if isinstance(p, dict) and "-" in str(p.get("ma", "")):
+            p["ma"] = str(p["ma"]).replace("-", "")
     if not d.get("khoa"):
         d["khoa"] = secrets.token_hex(32)
     return d
@@ -349,14 +352,15 @@ def tao_ma_kham(khoa, cty, dot, ten, ns, sdt, them=0):
     for _ in range(6):
         so, du = divmod(so, len(KY_TU_MA))
         out += KY_TU_MA[du]
-    return "MK-" + out
+    return "MK" + out                        # chỉ chữ và số, không dấu gạch
 
 
 def chuan_ma_kham(v):
-    s = re.sub(r"[\s-]", "", str(v or "")).upper()
+    """'mk7kq4mx', 'MK-7KQ4MX', '7KQ4MX' -> 'MK7KQ4MX' (bỏ mọi ký tự không phải chữ/số); không đúng dạng thì None."""
+    s = re.sub(r"[^0-9A-Za-z]", "", str(v or "")).upper()
     if s.startswith("MK"):
         s = s[2:]
-    return "MK-" + s if re.fullmatch(f"[{KY_TU_MA}]{{6}}", s) else None
+    return "MK" + s if re.fullmatch(f"[{KY_TU_MA}]{{6}}", s) else None
 
 
 def ma_kham_cho_phep(ip):

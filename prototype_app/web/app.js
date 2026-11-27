@@ -661,12 +661,17 @@ SCREENS.xem_lai = () => {
 // Màn nhập mã khám (khi công ty yêu cầu khai báo bằng mã; mở từ đường dẫn Zalo thì bỏ qua màn này)
 SCREENS.ma = () => {
   const o = h('input', { id: 'ma-kham', class: 'in caps', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
-    placeholder: 'Ví dụ: MK-7KQ4MX', 'aria-label': 'Mã khám', 'aria-invalid': S.maErr ? 'true' : null, value: S.maNhap || '',
-    oninput: (e) => { S.maNhap = e.target.value; } });
+    placeholder: 'Ví dụ: MK7KQ4MX', 'aria-label': 'Mã khám', 'aria-invalid': S.maErr ? 'true' : null, value: S.maNhap || '',
+    // mã khám chỉ gồm chữ và số: bỏ dấu gạch, khoảng trắng, ký tự khác ngay khi gõ / dán; tự viết hoa
+    oninput: (e) => {
+      const x = e.target, sach = x.value.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, 8);
+      if (sach !== x.value) { const c = Math.max(0, (x.selectionStart || 0) - (x.value.length - sach.length)); x.value = sach; x.setSelectionRange(c, c); }
+      S.maNhap = sach;
+    } });
   const gui = (e) => { e.preventDefault(); traMa({ ma: S.maNhap || '' }); };
   const main = [
     h('h1', {}, 'Nhập mã khám'),
-    h('p', { class: 'muted' }, 'Mã khám do công ty gửi cho Ông/Bà qua Zalo hoặc tin nhắn. Nếu Ông/Bà mở bằng đường dẫn trong tin nhắn thì không cần nhập mã.'),
+    h('p', { class: 'muted' }, 'Mã khám do công ty gửi cho Ông/Bà qua Zalo hoặc tin nhắn, gồm 8 chữ và số (không có dấu gạch). Nếu Ông/Bà mở bằng đường dẫn trong tin nhắn thì không cần nhập mã.'),
     h('form', { class: 'field', onsubmit: gui, novalidate: true }, h('label', { class: 'lab', for: 'ma-kham' }, 'Mã khám'), o,
       S.maErr ? h('div', { class: 'err', role: 'alert', id: 'ma-loi' }, ic('alert', 20, 2.4), S.maErr) : null),
   ];
