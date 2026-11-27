@@ -10,6 +10,8 @@
 //   node tools/demo_tu_dong.mjs --cho-bam         trước mỗi phần chờ bấm Enter ở cửa sổ lệnh (khi --quay: tạm dừng quay lúc chờ)
 //   node tools/demo_tu_dong.mjs --khong-mo-word   in phiếu / tải danh sách lỗi nhưng không mở Word, Excel
 //   node tools/demo_tu_dong.mjs --giu-oh          để nguyên cửa sổ OH khi xong (mặc định đóng)
+//   node tools/demo_tu_dong.mjs --moc <file.jsonl> ghi mốc thời gian từng chú thích / màn tiêu đề (giây kể từ lúc bắt đầu quay)
+//                                                 để viết kịch bản lồng tiếng khớp video
 // Đặt biến môi trường PYTHON=<python.exe> nếu "python" mặc định thiếu thư viện (pywinauto, pywin32, python-docx, openpyxl...).
 //
 // Dữ liệu GIẢ LẬP trên server tạm (cổng riêng, thư mục tạm; không đọc/ghi data/khai_bao.json, không dùng tài khoản thật).
@@ -54,13 +56,22 @@ async function doi(dieuKien, moTa, giay = 45) {
 }
 const cuaSo = (...a) => KIEM_THU && ['truoc', 'trai'].includes(a[0]) ? (a[0] === 'trai' ? '768' : '') : execFileSync(PYTHON, ['-B', '-I', path.join(HERE, 'demo_cua_so.py'), ...a], { encoding: 'utf8', timeout: 30000, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 let quay = null;                                     // OBS đang quay (--quay)
+// --moc: mốc thời gian chú thích (t = giây kể từ lúc bắt đầu quay; chưa quay thì tính từ lúc chạy) để lồng tiếng khớp video
+const MOC = arg('--moc', '');
+let T0 = Date.now(), tamDungTu = 0, daTamDung = 0;
+if (MOC) fs.writeFileSync(MOC, '');
+function ghiMoc(loai, tieu, chu) {
+  if (!MOC) return;
+  const t = (Date.now() - T0 - daTamDung) / 1000;
+  fs.appendFileSync(MOC, JSON.stringify({ t: Math.round(t * 100) / 100, loai, tieu, chu }) + '\n');
+}
 async function choBam(phan) {
   if (!co('--cho-bam')) return;
-  if (quay) await quay.tamDung();
+  if (quay) { await quay.tamDung(); tamDungTu = Date.now(); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   await new Promise((r) => rl.question(`\n>> Bấm Enter để chạy phần: ${phan} `, r));
   rl.close();
-  if (quay) { await sleep(300); await quay.tiepTuc(); }
+  if (quay) { await sleep(300); await quay.tiepTuc(); daTamDung += Date.now() - tamDungTu; }
 }
 async function dungQuay() {
   if (!quay) return;
@@ -120,6 +131,7 @@ async function moTrinhDuyet(ten, tmp, { x = 0, y = 0, w = 1536, h = 824 } = {}) 
     mo: async (url) => { await send('Page.navigate', { url }); await sleep(900); await ev(LOP_PHU); },
     // chú thích dưới màn hình: tieu = phần đang làm (chữ vàng nhỏ), chu = việc đang làm
     noi: async (tieu, chu) => {
+      ghiMoc('chu_thich', tieu, chu);
       await ev(LOP_PHU);
       await ev(`(()=>{let c=document.getElementById('demo-cap');if(!c){c=document.createElement('div');c.id='demo-cap';document.documentElement.appendChild(c)}
         c.replaceChildren();const s=document.createElement('small');s.textContent=${JSON.stringify(tieu)};c.append(s,${JSON.stringify(chu)})})()`);
@@ -206,6 +218,7 @@ let GOC = '';                                         // địa chỉ server dem
 const NEN_TRANG = `body{margin:0;height:100vh;background:#fff;color:#16302E;font-family:'Segoe UI',system-ui,sans-serif}
   .logo{height:64px;width:auto}.s{font-size:20px;color:#0B7A73;font-weight:700;letter-spacing:1.5px}`;
 async function manTieuDe(b, so_, tieu, dong) {
+  ghiMoc('tieu_de', so_, [tieu, ...dong].join(' · '));
   const html = `<!doctype html><meta charset="utf-8"><title>Demo</title><style>${NEN_TRANG}
     body{display:grid;place-items:center}.k{text-align:center;max-width:900px;padding:24px}
     h1{font-size:46px;margin:12px 0 22px;color:#075E58}ul{list-style:none;padding:0;margin:0;font-size:22px;line-height:1.8;color:#3D5654}</style>
@@ -237,6 +250,7 @@ async function manNenKhach(b) {
   await b.mo('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   let hienTai = 0;
   return async (chu, buoc) => {
+    ghiMoc('chu_thich', '2 · Nhân viên khai báo', chu);
     const m = /^Bước (\d)\/6/.exec(chu);
     hienTai = buoc || (m ? Number(m[1]) + 1 : hienTai) || 1;        // bước 1 của mẫu khai báo = mục 2 trong danh sách
     await b.ev(`(()=>{const c=document.getElementById('chu');c.style.opacity=0;setTimeout(()=>{c.textContent=${JSON.stringify(chu.replace(/^Bước \d\/6 · /, ''))};c.style.opacity=1},200);
@@ -503,7 +517,7 @@ async function quayKiosk(m, goc, ma, anh) {
     await m.noi(T, 'Khách đưa mã vạch trên điện thoại vào máy quét');
     await doi(async () => { if (cam.exitCode != null) throw new Error('Camera giả lập dừng: ' + ra.trim()); return m.ev(`!document.getElementById('hinh').hidden`); }, 'hình từ camera', 30);
     await doi(() => kiosk(`(d)=>(d.getElementById('man').innerText||'').includes(${JSON.stringify(ma)})`), 'kiosk hiện thông tin khách', 40);
-    await m.noi(T, `Máy quét đọc được mã ${ma} → màn hình hiện thông tin chính của khách (đã che bớt)`); await nghi(5500);
+    await m.noi(T, `Máy quét đọc được mã ${ma} → màn hình hiện đầy đủ thông tin của khách để kiểm tra`); await nghi(5500);
     await m.noi(T, 'Khách kiểm tra thông tin và bấm “Thông tin chính xác và in phiếu”'); await nghi(1500);
     await m.ev(`(()=>{const f=document.getElementById('kiosk'),e=f.contentWindow.document.getElementById('k-in'),r=e.getBoundingClientRect(),q=f.getBoundingClientRect(),s=q.width/1920;
       const v=document.createElement('div');v.className='demo-vong';v.style.left=(q.left+(r.left+r.width/2)*s)+'px';v.style.top=(q.top+(r.top+r.height/2)*s)+'px';
@@ -580,6 +594,7 @@ try {
     await chinh.mo('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><title>Demo</title><body style="margin:0;background:#fff">'));
     chinh.truoc(); await sleep(800);
     quay = await batDauQuay();
+    T0 = Date.now();                                                           // mốc 0 của video
     await sleep(800);
   }
   const MUC = { 1: '1 · Công ty lên danh sách khám, gửi mã khám qua Zalo', 2: '2 · Nhân viên mở tin Zalo, khai báo trên điện thoại',
@@ -627,6 +642,7 @@ try {
   }
 
   await manTieuDe(chinh, 'HOÀN TẤT', 'Cảm ơn đã theo dõi', ['Dữ liệu trong demo là dữ liệu giả lập']);
+  ghiMoc('ket_thuc', '', '');
   await dungQuay();
   const loiJs = dangMo.flatMap((b) => b.loi);
   if (loiJs.length) { console.log('Cảnh báo — trình duyệt báo lỗi JS:', loiJs); code = 1; }

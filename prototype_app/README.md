@@ -166,6 +166,7 @@ Trình duyệt hiện thật trên màn hình và tự thao tác như người d
 5. **Khách tự in phiếu tại quầy** (trang `/user`): **camera giả lập** — script `tools/demo_camera_gia.py` tạo hình như camera ở quầy (mặt quầy, điện thoại của khách hiện đúng màn hình mã vạch ở phần 2 được đưa vào giữa khung, hơi rung tay, rồi rút ra) và gửi lên máy chủ đúng như trang camera của điện thoại thật; máy chủ đọc mã vạch trong hình → màn hình xác nhận hiện thông tin khách → bấm **Đúng – In phiếu** → hiện tờ phiếu in ra. Không cần điện thoại; cổng camera của server demo chỉ nghe trên máy này.
 
 - `--quay`: tự quay bằng **OBS Studio** — bắt đầu ở màn mở đầu, dừng ở màn kết, in đường dẫn file (lưu theo cài đặt Output của OBS, hiện là MKV). Khi có `--cho-bam`, lúc chờ bấm Enter thì tạm dừng quay. Nguồn quay: cảnh có “Display Capture” (cả màn hình); chưa có thì tạo cảnh “Demo KSK”.
+- `--moc <file.jsonl>`: ghi mốc thời gian của từng chú thích / màn tiêu đề (giây kể từ lúc bắt đầu quay, trừ thời gian tạm dừng) để viết kịch bản lồng tiếng khớp video, ví dụ `node tools/demo_tu_dong.mjs --quay --cham 1.3 --moc moc.jsonl`.
   - OBS chưa mở: script tự bật **WebSocket Server** trong cấu hình OBS (có mật khẩu; bản cũ lưu `config.json.truoc-demo`), mở OBS thu nhỏ xuống khay, quay xong tự đóng.
   - OBS đang mở: cần đã bật Tools → WebSocket Server Settings → Enable WebSocket server (hoặc đóng OBS để script tự làm); quay xong để nguyên OBS.
   - Lần đầu Windows Firewall có thể hỏi quyền mạng cho OBS: bấm **Cancel** là đủ (script nối qua chính máy này, không cần mở cho mạng ngoài).
