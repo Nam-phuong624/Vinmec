@@ -228,6 +228,43 @@ async function manTieuDe(b, so_, tieu, dong) {
   await nghi(3500);
 }
 
+// Màn mở đầu: sơ đồ luồng các bước (mỗi khối: ai làm, nghiệp vụ ngắn gọn); chỉ hiện các phần đang chạy (--phan)
+const KHOI = {
+  1: ['Công ty', 'Lên danh sách khám', 'Dán danh sách nhân viên từ Excel; mỗi người một mã khám, gửi qua Zalo'],
+  2: ['Nhân viên', 'Khai báo trên điện thoại', 'Mở tin Zalo, kiểm tra thông tin điền sẵn, khai tiền sử; nhận mã vạch'],
+  3: ['Công ty', 'Xác nhận danh sách', 'Chọn người đi khám và gói khám; bệnh viện thấy gói ngay'],
+  4: ['Bệnh viện', 'Tiếp nhận, đưa vào OH', 'Kiểm tra, sửa thông tin; RPA tự tạo hồ sơ trên OH; in phiếu khám'],
+  5: ['Khách hàng', 'Tự in phiếu tại quầy', 'Quét mã vạch ở kiosk, xem lại thông tin, tự in phiếu khám'],
+};
+const MUC_TIEU = ['Chuẩn hóa danh sách khám đầu vào', 'Tự động hóa quy trình nhập liệu cho nhân viên',
+  'Tự động hóa việc ghi nhận thông tin trên phiếu khám cho bệnh nhân'];
+async function manSoDo(b, cac) {
+  ghiMoc('tieu_de', 'DEMO', 'Đăng ký khám sức khỏe định kỳ · ' + cac.map((n) => `${n} · ${KHOI[n][1]}`).join(' · '));
+  const khoi = cac.map((n, i) => `${i ? '<div class="mui" aria-hidden="true">➜</div>' : ''}<div class="khoi"><div class="so">${n}</div>
+    <div class="ai">${KHOI[n][0]}</div><h2>${KHOI[n][1]}</h2><p>${KHOI[n][2]}</p></div>`).join('');
+  const html = `<!doctype html><meta charset="utf-8"><title>Demo</title><style>${NEN_TRANG}
+    body{display:grid;place-items:center}.k{text-align:center;width:min(96vw,1460px);padding:16px}
+    h1{font-size:40px;margin:8px 0 30px;color:#075E58}
+    .luong{display:flex;align-items:stretch;justify-content:center;gap:10px}
+    .khoi{flex:1 1 0;max-width:250px;border:2px solid #0B7A73;border-radius:16px;padding:20px 16px 18px;background:#F3FAF9;text-align:left;box-shadow:0 6px 18px rgba(7,94,88,.08)}
+    .so{width:40px;height:40px;border-radius:50%;background:#0B7A73;color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px}
+    .ai{margin-top:12px;font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#B4570D}
+    .khoi h2{font-size:22px;line-height:1.25;margin:4px 0 10px;color:#075E58}
+    .khoi p{font-size:16.5px;line-height:1.5;margin:0;color:#3D5654}
+    .mui{align-self:center;font-size:34px;color:#E8590C;flex:none}
+    .muc-tieu{margin:30px auto 0;display:inline-block;text-align:left}
+    .muc-tieu h3{margin:0 0 10px;font-size:16px;letter-spacing:1.5px;color:#0B7A73;text-transform:uppercase}
+    .muc-tieu ol{margin:0;padding:0;list-style:none;counter-reset:m}
+    .muc-tieu li{counter-increment:m;display:flex;align-items:center;gap:12px;font-size:21px;line-height:1.35;color:#16302E;padding:5px 0}
+    .muc-tieu li::before{content:counter(m);flex:none;width:30px;height:30px;border-radius:8px;background:#FFF1E7;color:#B4570D;font-weight:700;font-size:17px;display:grid;place-items:center;border:1.5px solid #F2B98E}</style>
+    <div class="k"><img class="logo" src="${GOC}/logo-vinmec.png" alt=""><div class="s">DEMO</div><h1>Đăng ký khám sức khỏe định kỳ</h1>
+    <div class="luong">${khoi}</div>
+    <div class="muc-tieu"><h3>Mục tiêu</h3><ol>${MUC_TIEU.map((x) => `<li>${x}</li>`).join('')}</ol></div></div>`;
+  await b.mo('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  b.truoc();
+  await nghi(9000);                                   // sơ đồ + mục tiêu nhiều chữ: để lâu hơn màn tiêu đề thường
+}
+
 // ---------------------------------------------------------------- 1. khách hàng khai báo (cửa sổ cỡ điện thoại)
 // Cửa sổ chính làm nền: bên trái là chú thích việc đang làm, bên phải là các bước; điện thoại nằm giữa (x 510–1026).
 const BUOC_KHACH = ['Nhận tin Zalo, bấm “Khai báo ngay”', 'Kiểm tra thông tin điền sẵn', 'Giấy tờ và địa chỉ thường trú', 'Thông tin bổ sung', 'Tiền sử gia đình',
@@ -357,17 +394,17 @@ async function congTyDanhSach(m, goc, matKhau) {
   await m.bam('#g-0-0');
   await m.ev(`(()=>{const e=document.getElementById('g-0-0');const dt=new DataTransfer();dt.setData('text/plain',${JSON.stringify(bang)});
     e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));return 0})()`);
-  await nghi(1500); await m.chi('.ds-t tbody', 3); await m.chi('#ds-tom', 2);
+  await nghi(1500); await m.chi('.ds-t tbody', 3.5);
   await m.noi(T, 'Lưu: mỗi người được cấp một mã khám riêng');
   await m.bam('#ds-luu');
-  await doi(() => m.ev(`!document.querySelector('.dlg') && (document.querySelector('.toast')?.textContent||'').includes('Đã thêm')`), 'lưu danh sách');
+  await doi(() => m.ev(`!document.querySelector('.dlg') && document.querySelectorAll('table.ct tbody tr').length >= 5`), 'lưu danh sách');   // lưu xong: hộp đóng, bảng có thêm người
   await nghi(1000); await m.chi('table.ct td.mk', 3);
   await m.noi(T, 'Gửi mã khám qua Zalo cho người chưa đăng ký (mô phỏng: chưa kết nối Zalo OA)');
   await m.bam('#b-zalo'); await nghi(1500);
   await m.bam('#zl-chua_dk'); await nghi(1200);
   await m.chi('.tin-mau', 2.5);
   await m.bam('#zl-gui');
-  await doi(() => m.ev(`!document.querySelector('.dlg') && (document.querySelector('.toast')?.textContent||'').includes('Zalo')`), 'gửi Zalo');
+  await doi(() => m.ev(`!document.querySelector('.dlg') && !S.zaloBusy && document.querySelectorAll('.zalo-ok').length > 0`), 'gửi Zalo');
   await m.noi(T, 'Cột Zalo: đã gửi / lỗi gửi (số chưa dùng Zalo) cho từng người');
   await m.chi('table.ct', 4);
   await m.bam('#b-out'); await nghi(1200);
@@ -393,7 +430,7 @@ async function quanLyCongTy(m, goc, matKhau, ma) {
   await m.bam('#b-close');
   // xác nhận danh sách khám + gói khám (bệnh viện chỉ thấy gói, đưa vào OH, in phiếu cho người đã xác nhận)
   await m.noi(T, 'Xác nhận danh sách khám: người mới khai báo đang “Chờ xác nhận”, bệnh viện chưa thấy gói khám');
-  await m.chi('#xn-tong', 2.5);
+  await m.chi('#nhom-cho', 2.5);
   await m.bam('#b-xac-nhan'); await nghi(2200);
   await m.noi(T, 'Chọn gói khám chung cho cả danh sách');
   await m.bam('#xn-goi-coban'); await nghi(1500);
@@ -410,12 +447,12 @@ async function quanLyCongTy(m, goc, matKhau, ma) {
   await m.chi('.xn-tom', 2.5);
   await m.noi(T, 'Bấm “Xác nhận”: bệnh viện thấy gói khám ngay');
   await m.bam('#xn-luu');
-  await doi(() => m.ev(`!document.querySelector('.dlg') && !!document.querySelector('.toast')`), 'xác nhận danh sách');
+  await doi(() => m.ev(`!document.querySelector('.dlg')`), 'xác nhận danh sách');                  // xác nhận xong: hộp đóng
   await m.chi('table.ct', 3.5);
   await m.noi(T, 'Xuất Excel: mã khám, trạng thái đăng ký, gói khám, đường dẫn khai báo');
   await m.bam('#b-export'); await nghi(2500);
   await m.bam('#b-download');
-  await doi(() => m.ev(`!!document.querySelector('.toast')`), 'tải file');
+  await doi(() => m.ev(`!document.querySelector('.dlg')`), 'tải file');                            // tải xong: hộp xuất đóng
   await nghi(2500);
   await m.noi(T, 'Bấm tên tài khoản để đăng xuất');
   await m.bam('#b-out'); await nghi(1500);
@@ -597,9 +634,7 @@ try {
     T0 = Date.now();                                                           // mốc 0 của video
     await sleep(800);
   }
-  const MUC = { 1: '1 · Công ty lên danh sách khám, gửi mã khám qua Zalo', 2: '2 · Nhân viên mở tin Zalo, khai báo trên điện thoại',
-    3: '3 · Công ty xác nhận danh sách, lên gói khám', 4: '4 · Bệnh viện sửa thông tin, đưa danh sách vào OH, in phiếu khám', 5: '5 · Khách tự quét mã, tự in phiếu tại quầy' };
-  await manTieuDe(chinh, 'DEMO', 'Đăng ký khám sức khỏe định kỳ', [...PHAN].sort().map((n) => MUC[n]));
+  await manSoDo(chinh, [...PHAN].sort());                                       // màn mở đầu: sơ đồ luồng các bước
   let ma, anh = null;
   if (PHAN.has(1)) {
     await choBam('1 · Công ty lên danh sách khám');

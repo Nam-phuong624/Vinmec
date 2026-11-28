@@ -17,6 +17,7 @@ const ICONS = {
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16.5v.01"/>',
   wifi: '<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.7M15 11.1a10 10 0 0 1 4 1.8M12 20h.01"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  barcode: '<path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -448,7 +449,7 @@ function shell(screen, main, foot) {
   const total = ORDER.indexOf('xem_lai') + 1;
   const hdr = h('header', { class: 'hdr' },
     h('div', { class: 'brand' }, logo()),
-    screen === 'hoan_tat' ? null
+    screen === 'hoan_tat' || screen === 'da_dang_ky' ? null
       : h('div', { id: 'saved', class: 'saved' + (S.saveOk ? '' : ' bad'), role: 'status' }, ic('check', 22, 2.4),
         h('span', { class: 'long' }, S.saveOk ? 'Đã tự lưu nháp' : 'Chưa lưu được nháp'), h('span', { class: 'short' }, S.saveOk ? 'Đã lưu' : 'Chưa lưu')));
   const top = h('div', { class: 'top' }, hdr);
@@ -459,7 +460,7 @@ function shell(screen, main, foot) {
         Array.from({ length: total }, (_, i) => h('i', { class: i < step ? 'on' : '' })))));
   }
   const app = document.getElementById('app');
-  app.replaceChildren(top, h('main', {}, main), foot ? h('footer', { class: 'foot' }, foot) : null);
+  app.replaceChildren(top, h('main', {}, main), ...(foot ? [h('footer', { class: 'foot' }, foot)] : []));   // không có thanh nút: không in chữ "null"
 }
 
 function navFoot(screen, label) {
@@ -492,10 +493,9 @@ SCREENS.ca_nhan = () => {
           h('button', { type: 'button', class: 'btn sm', onclick: () => { const r = S.resume; S.resume = null; S.d = r.d; go(r.screen, { group: r.group }); } }, 'Tiếp tục chỗ đang dở'),
           h('button', { type: 'button', class: 'btn ghost sm', onclick: () => { S.resume = null; clearDraft(); render(); } }, 'Xóa và khai lại')))) : null,
     h('h1', {}, 'Thông tin cá nhân'),
-    S.moi ? h('div', { class: 'notice info', role: 'note', id: 'dien-san' }, ic('check', 26, 2.4),
+    // khai lần đầu: nhắc thông tin do công ty cung cấp; điều chỉnh (đã đăng ký) thì không hiện thông báo nào
+    S.moi && !S.moi.da_khai ? h('div', { class: 'notice info', role: 'note', id: 'dien-san' }, ic('check', 26, 2.4),
       h('div', {}, h('b', {}, `Thông tin do ${S.moi.cong_ty.ten} cung cấp`), h('span', {}, 'Ông/Bà kiểm tra lại; đúng thì bấm Tiếp tục, chưa đúng thì sửa trực tiếp.'))) : null,
-    S.moi && S.moi.da_khai ? h('div', { class: 'notice', role: 'note', id: 'da-khai' }, ic('alert', 26, 2.2),
-      h('div', {}, h('b', {}, 'Ông/Bà đã khai báo trước đây'), h('span', {}, 'Gửi lại sẽ thay thế bản khai trước (dùng khi khai nhầm).'))) : null,
     h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Họ và tên'),
       textIn('ho_ten', { cls: 'caps', caps: true, ta: true, ac: 'name', e: 'ho_ten' }),
       errNode('ho_ten')),
@@ -691,7 +691,8 @@ async function traMa(q) {
     const [y, m, d] = r.ngay_sinh.split('-');
     S.d = Object.assign(blank(), { ho_ten: r.ho_ten, gioi_tinh: r.gioi_tinh, ns: { d, m, y }, sdt: r.sdt, cong_ty: r.cong_ty });
     loadDraft();
-    go('ca_nhan');
+    if (r.da_khai && r.ma_dk) { S.xemMa = false; S.screen = 'da_dang_ky'; render(); window.scrollTo(0, 0); }   // đã đăng ký: hiện màn đã hoàn thành
+    else go('ca_nhan');
   } catch (er) {
     S.maBusy = false; S.moi = null;
     S.maErr = er.status ? er.message : 'Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
@@ -705,6 +706,28 @@ function maVach(ma) {
   try { return h('div', { class: 'mavach' }, Code128.svg(ma, { module: 4, height: 150, text: false })); }
   catch { return h('div', { class: 'refbox' }, h('small', {}, 'Mã số tham chiếu'), h('b', {}, ma)); }
 }
+
+// Mở lại đường dẫn khi đã đăng ký thành công: (1) đã hoàn thành + Điều chỉnh thông tin, (2) xem lại mã đăng ký (mã vạch)
+SCREENS.da_dang_ky = () => {
+  const m = S.moi;
+  if (!m || !m.ma_dk) return SCREENS.ca_nhan();
+  const luc = m.gui_luc ? new Date(m.gui_luc) : null;
+  const khi = luc && !isNaN(luc) ? ` lúc ${String(luc.getHours()).padStart(2, '0')}:${String(luc.getMinutes()).padStart(2, '0')} ngày ${luc.toLocaleDateString('vi-VN')}` : '';
+  const main = [
+    h('h1', { tabindex: '-1' }, 'Đăng ký khám sức khỏe'),
+    h('div', { class: 'notice info the-dk', role: 'status', id: 'da-hoan-thanh' }, ic('check', 26, 2.4),
+      h('div', {}, h('b', {}, 'Đã hoàn thành đăng ký'),
+        h('span', {}, `Ông/Bà ${m.ho_ten} đã gửi thông tin khai báo${khi}.`),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost sm', id: 'dieu-chinh', onclick: () => go('ca_nhan') }, ic('edit', 22, 2.2), 'Điều chỉnh thông tin')))),
+    h('div', { class: 'notice info the-dk', role: 'note', id: 'xem-ma' }, ic('barcode', 26, 2.2),
+      h('div', {}, h('b', {}, 'Xem mã đăng ký khám'),
+        S.xemMa
+          ? [maVach(m.ma_dk), h('span', {}, 'Vui lòng đưa mã vạch này cho nhân viên hoặc quét tại quầy tự in phiếu.')]
+          : [h('span', {}, 'Dùng khi Ông/Bà quên hoặc làm mất mã vạch đã nhận.'),
+            h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm', id: 'hien-ma', onclick: () => { S.xemMa = true; render(); } }, 'Xem mã đăng ký'))])),
+  ];
+  shell('da_dang_ky', main, null);
+};
 
 SCREENS.hoan_tat = () => {
   const main = h('div', { style: 'display:contents' },

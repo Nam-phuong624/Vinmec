@@ -2135,8 +2135,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not nguoi:
                     return self._json({"loi": loi}, HTTPStatus.GONE if "hết hiệu lực" in loi else HTTPStatus.NOT_FOUND)
                 cty = self._cong_ty(nguoi["cong_ty"])
+                # đã đăng ký thành công: trả mã đăng ký (mã vạch) để người đó xem lại khi quên; bản khai phải còn trên máy chủ
+                dk = tim_ban_ghi(nguoi["ma_dk"]) if nguoi.get("ma_dk") else None
                 return self._json({"ma": nguoi["ma"], "ho_ten": nguoi["ho_ten"], "ngay_sinh": nguoi["ngay_sinh"], "gioi_tinh": nguoi["gioi_tinh"],
-                                   "sdt": nguoi["sdt"], "cong_ty": {"ma": cty["ma"], "ten": cty["ten"]}, "da_khai": bool(nguoi.get("ma_dk"))})
+                                   "sdt": nguoi["sdt"], "cong_ty": {"ma": cty["ma"], "ten": cty["ten"]}, "da_khai": bool(dk),
+                                   "ma_dk": dk["ma"] if dk else None, "gui_luc": dk.get("thoi_gian_gui") if dk else None})
             if path == "/api/cau-hinh":
                 cfg = doc_cau_hinh()
                 return self._json({
