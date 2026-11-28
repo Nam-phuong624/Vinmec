@@ -490,11 +490,11 @@ async function benhVien(m, goc, matKhau, ma, ohPid) {
   if (!co('--khong-mo-word') && !KIEM_THU) { await sleep(6000 * CHAM); m.truoc(); }                 // phiếu mở bằng Word, xem rồi quay lại
   await nghi(1200);
 
-  await m.noi(T, 'Tải Excel: mỗi công ty một file (dùng cho RPA_OHDemo.exe khi cần)');
-  await m.bam('#bv-xuat'); await nghi(2500);
-  await m.bam('#bv-do');
-  await doi(() => m.ev(`!!document.getElementById('bv-ket-qua')`), 'lưu Excel');
-  await m.cuon('#bv-ket-qua'); await nghi(3500);
+  await m.noi(T, 'Tải Excel: chọn thư mục để lưu, mỗi công ty một file');
+  await m.ev(`window.showDirectoryPicker=()=>navigator.storage.getDirectory();0`);       // demo: hộp chọn thư mục của Windows không tự động bấm được → lưu vào bộ nhớ riêng của trình duyệt
+  await m.bam('#bv-xuat');
+  await doi(() => m.ev(`!S.bv.xuatDang && !S.bv.xuatLoi && S.bv.data.ban_ghi.some((r) => r.da_xuat)`), 'lưu Excel');
+  await nghi(2500);
   await m.noi(T, 'Bấm tên tài khoản để đăng xuất');
   await m.bam('#b-out'); await nghi(1500);
 }

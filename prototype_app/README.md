@@ -67,10 +67,10 @@ python server.py --dien-thoai          # cổng HTTPS 8443 (đổi bằng --cong
 2. Mở `http://127.0.0.1:8000/quan-ly` và đăng nhập bằng tài khoản đó.
 3. Chọn **ngày đăng ký**, **tích một hoặc nhiều công ty**, rồi chọn một trong hai nút: **Tạo danh sách** (đưa thẳng vào OH, xem mục dưới) hoặc **Tải Excel** (bước 4–5).
    Tải Excel: mỗi công ty một file `DS_app_<CÔNG TY>_<ngày đăng ký>_<giờ>.xlsx`.
-4. Chọn nơi lưu: **web bung\<hôm nay>** (mặc định, trên máy chạy server) hoặc **Chọn thư mục khác** (Edge/Chrome; trình duyệt khác thì tải về thư mục Tải xuống).
+4. Bấm **Tải Excel** → mở **hộp chọn thư mục** (Edge/Chrome) → chọn thư mục muốn lưu: mỗi công ty một file được lưu vào đó (trùng tên thì thêm `_2`, `_3`…). Bấm Hủy trong hộp thì không lưu gì. Xong không hiện thông báo; có lỗi thì báo trên trang. Trình duyệt không chọn được thư mục thì file vào thư mục Tải xuống.
 5. Mở `OH_Demo\OHDemo.exe` và `RPA\dist\RPA_OHDemo.exe`. Trong RPA bấm **Chọn file…**, chọn file cần chạy, rồi bấm **Chạy RPA**.
 
-- Hộp **Tải Excel** nêu tên những người RPA sẽ không nhập trọn (thiếu số điện thoại, ngày sinh vô lý, địa chỉ thiếu phường/xã) và số người **đã xuất**; Chạy lại người đã nhập sẽ **ghi đè chỗ đã sửa tay trên OH** bằng dữ liệu đăng ký.
+- Người chờ công ty xác nhận không có trong file. Chạy RPA lại với người đã nhập sẽ **ghi đè chỗ đã sửa tay trên OH** bằng dữ liệu đăng ký.
 - "Đã xuất" nghĩa là đã tạo và lưu file, **chưa chắc đã vào OH**: xem cột trạng thái trong RPA và file `ds lỗi - <tên file>.xlsx` cạnh file đã chạy.
 - File xuất **chứa đủ CCCD và số điện thoại** (RPA cần để nhập), không chứa tiền sử bệnh. Trên màn hình CCCD và số điện thoại được che. Giải pháp che dữ liệu ngay trong file: xem [docs/GIAI_PHAP_BAO_MAT_DU_LIEU.md](docs/GIAI_PHAP_BAO_MAT_DU_LIEU.md) (**chưa triển khai**).
 - Mỗi lần xuất ghi vào `data/nhat_ky_xuat.jsonl` (ai, lúc nào, mã khai báo; không có thông tin cá nhân).
@@ -85,6 +85,7 @@ Trên màn hình máy tính (từ 900×560), trang bệnh viện **không cuộn
 3. Theo dõi tiến độ từng người ngay trên trang: Đã tạo / Đã cập nhật / Không đổi / Cần điền tay / Lỗi. Cạnh tiêu đề bảng có dòng **“Đã hoàn thành x/y · Lỗi z”** cập nhật mỗi giây cho tới khi xong (Lỗi tính cả Cần điền tay); xong thì giữ kết quả cuối. **Dừng** làm xong người đang xử lý rồi mới dừng.
 
 - Server mở tiến trình riêng `tools/rpa_web.py`, dùng đúng bộ máy của RPA (tìm trùng, đọc lại sau khi lưu). Dữ liệu chuyển trực tiếp, **không tạo file danh sách**. Vẫn có `ds lỗi - DS_app_OH_….xlsx` (khi có người lỗi hoặc cần điền tay), `nhat_ky_thay_doi.jsonl` và `bao_cao_thay_doi.xlsx` trong `web bung\<hôm nay>\`; các file này **chứa thông tin cá nhân**.
+- **Tốc độ điền**: `"rpa_giay_moi_o"` trong `data/cau_hinh.json` = số giây cho **mỗi ô** RPA ghi chữ / chọn mục trên OH (hiện là `1`, để người xem theo kịp; `0` = nhanh nhất, tối đa `5`). Với 1 giây/ô, một khách mới (14 ô) mất khoảng 18 giây thay vì khoảng 6 giây. Đọc khi bấm **Đưa N người vào OH**, sửa xong không cần khởi động lại server. Chạy server với `--rpa-giay-moi-o N` thì dùng N thay cho cấu hình (ví dụ `0` khi kiểm thử). Không áp dụng cho `RPA_OHDemo.exe` chạy riêng.
 - Mặc định **bỏ qua người đã đưa vào OH** (theo `data/nhat_ky_oh.jsonl`). Bỏ tích để chạy lại: chỗ đã sửa tay trên OH có thể bị ghi đè. Nhật ký không biết OH đã bị xóa hay khởi động lại (OHDemo mất dữ liệu khi đóng): khi đó cũng bỏ tích.
 - Chỉ dùng được **trên máy chạy server** (máy đang mở OH), kể cả khi bật `--cho-benh-vien-tu-xa`; điện thoại không gọi được. Mỗi lúc một lượt; không chạy `RPA_OHDemo.exe` cùng lúc.
 - OH đang thu nhỏ được tự mở lại (không giành tiêu điểm). Bị thu nhỏ đúng lúc đang ghi thì người đó có thể báo Lỗi; chạy lại để làm nốt. Đóng OH thì lượt chạy dừng. Khóa màn hình: chưa kiểm thử.

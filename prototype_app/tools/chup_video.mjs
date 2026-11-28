@@ -93,7 +93,6 @@ const VUNG = {
   'benh-vien/07-in-phieu_chon-goi': [['.goi-nut', 'Chọn gói khám']],
   'benh-vien/07-in-phieu_da-tao': [['#bv-tb', 'Phiếu đã tạo, mở bằng Word'], ['#bv-kq-in', 'In phiếu khám']],
   'benh-vien/09-tai-excel_hop-thoai': [['.dlg .cols', 'Mỗi công ty một file'], ['.noi', 'Nơi lưu']],
-  'benh-vien/09-tai-excel_da-luu': [['#bv-ket-qua', 'Các file đã lưu']],
 };
 const vungAnh = {};
 // Khung của từng vùng = phần NHÌN THẤY của từng phần tử khớp (không gộp các phần tử rời nhau): cắt bỏ phần nằm dưới thanh
@@ -463,13 +462,11 @@ async function benhVien(m, goc, matKhau, ma, camera, tmp, ohPid, nguonPhieu) {
 
   // tải Excel
   await m.ev(`S.bv.tb=null;render();0`);
+  await m.ev(`window.showDirectoryPicker=()=>navigator.storage.getDirectory();0`);       // hộp chọn thư mục của Windows không tự động bấm được → lưu vào bộ nhớ riêng của trình duyệt
   await m.bam('#bv-xuat');
-  await m.chup(P, '09-tai-excel_hop-thoai', 'Tải Excel → mỗi công ty một file, chọn nơi lưu', { giuCuon: true });
-  await m.bam('#bv-do');
-  await doi(() => m.ev(`!!document.getElementById('bv-ket-qua')`), 'lưu file Excel');
+  await doi(() => m.ev(`!S.bv.xuatDang && !S.bv.xuatLoi && S.bv.data.ban_ghi.some((r) => r.da_xuat)`), 'lưu file Excel');
   await sleep(500);
-  await m.ev(`document.getElementById('bv-ket-qua').scrollIntoView({block:'center'});0`);
-  await m.chup(P, '09-tai-excel_da-luu', 'Đã lưu các file Excel vào thư mục web bung của hôm nay', { giuCuon: true });
+  await m.chup(P, '09-tai-excel_da-luu', 'Tải Excel: chọn thư mục để lưu, mỗi công ty một file', { giuCuon: true });
 }
 
 // Mọi ảnh về đúng 1440x900 (ảnh khác cỡ đặt giữa nền, không kéo méo), ghi mo_ta.txt

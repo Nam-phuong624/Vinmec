@@ -1184,6 +1184,19 @@ def _theo_doi_rpa(luot, proc, tin_dau):
     tin_dau.set()
 
 
+GIAY_MOI_O = None                           # --rpa-giay-moi-o: ghi đè cấu hình (ví dụ 0 khi kiểm thử)
+
+
+def giay_moi_o():
+    """Tốc độ điền của RPA: mỗi ô (ghi chữ / chọn mục) trên OH kéo dài ít nhất bấy nhiêu giây (cau_hinh.json "rpa_giay_moi_o";
+    0 hoặc không có = nhanh nhất). Giới hạn 0–5 giây."""
+    try:
+        gt = GIAY_MOI_O if GIAY_MOI_O is not None else doc_cau_hinh().get("rpa_giay_moi_o")
+        return max(0.0, min(5.0, float(gt or 0)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def bat_dau_rpa(tai_khoan, ngay, cong_ty_chon, bo_qua_da_vao):
     """Mở tiến trình RPA và chờ nó nối được với OH. Trả (mã HTTP, dữ liệu)."""
     global LUOT
@@ -1198,7 +1211,8 @@ def bat_dau_rpa(tai_khoan, ngay, cong_ty_chon, bo_qua_da_vao):
             return HTTPStatus.CONFLICT, {"loi": "RPA đang chạy một danh sách khác. Chờ xong hoặc bấm Dừng."}
         truoc, LUOT = LUOT, luot
     viec = {"header": header, "rows": gui_di, "folder": str(WEB_BUNG / date.today().strftime("%d-%m-%Y")),
-            "file_name": f"DS_app_OH_{ngay[8:10]}{ngay[5:7]}{ngay[0:4]}_{now:%H%M%S}.xlsx"}   # tên lượt chạy, không tạo file này
+            "file_name": f"DS_app_OH_{ngay[8:10]}{ngay[5:7]}{ngay[0:4]}_{now:%H%M%S}.xlsx",   # tên lượt chạy, không tạo file này
+            "giay_moi_o": giay_moi_o()}
     tin_dau = threading.Event()
     try:
         proc = subprocess.Popen([sys.executable, "-I", str(OH_WORKER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -2411,6 +2425,7 @@ def main():
     ap.add_argument("--cong-https", type=int, default=8443, help="cổng HTTPS cho điện thoại (mặc định 8443)")
     ap.add_argument("--host-dien-thoai", default="0.0.0.0", help=argparse.SUPPRESS)   # dùng khi kiểm thử: 127.0.0.1
     ap.add_argument("--rpa-worker", help=argparse.SUPPRESS)          # dùng khi kiểm thử: thay tools/rpa_web.py
+    ap.add_argument("--rpa-giay-moi-o", type=float, help='số giây cho mỗi ô RPA điền vào OH (ghi đè "rpa_giay_moi_o" trong data/cau_hinh.json; 0 = nhanh nhất)')
     ap.add_argument("--khong-mo-word", action="store_true", help=argparse.SUPPRESS)   # dùng khi kiểm thử
     ap.add_argument("--khai-bao-tu-do", action="store_true", help=argparse.SUPPRESS)  # kiểm thử cũ: khai báo không cần mã khám
     ap.add_argument("--web-bung", help="thư mục lưu file xuất cho RPA (mặc định: web bung/ cạnh server.py)")
@@ -2434,6 +2449,9 @@ def main():
     if a.rpa_worker:
         global OH_WORKER
         OH_WORKER = Path(a.rpa_worker).resolve()
+    if a.rpa_giay_moi_o is not None:
+        global GIAY_MOI_O
+        GIAY_MOI_O = a.rpa_giay_moi_o
     global BV_TU_XA, KHONG_MO_FILE, BAT_BUOC_MA, CONG_HTTP
     BV_TU_XA = a.cho_benh_vien_tu_xa
     KHONG_MO_FILE = a.khong_mo_word

@@ -8,7 +8,9 @@ Giao tiếp (mỗi dòng một JSON, UTF-8) — dữ liệu chỉ đi qua ống 
           sau đó dòng "dung" để dừng sau người đang xử lý. stdin đóng (server tắt) cũng dừng như vậy.
   stdout: {"su_kien": "san_sang"} | {"su_kien": "dong", "ma", "trang_thai"} | {"su_kien": "xong", "ds_loi"}
           | {"su_kien": "loi", "loi"}
-Cần pywinauto, pywin32, openpyxl. Biến môi trường RPA_OH_PID (chỉ khi kiểm thử): chỉ điều khiển cửa sổ OH của tiến trình đó.
+Cần pywinauto, pywin32, openpyxl.
+Dòng đầu có thể kèm "giay_moi_o": mỗi ô điền vào OH kéo dài ít nhất bấy nhiêu giây (máy chủ lấy từ cau_hinh.json "rpa_giay_moi_o").
+Biến môi trường RPA_OH_PID (chỉ khi kiểm thử): chỉ điều khiển cửa sổ OH của tiến trình đó.
 """
 import json
 import os
@@ -20,7 +22,8 @@ from pathlib import Path
 sys.coinit_flags = 0                        # COM đa luồng, như luồng nền của RPA_OHDemo
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE / "RPA"))
-LOI_TRUOC_KHI_GHI = "Kết quả tìm kiếm không phải của dòng này"     # lỗi của ohdemo_engine ở bước tìm, trước khi ghi
+OH_CHUA_MO = "Ứng dụng OH chưa được khởi động"                   # trang bệnh viện hiện nguyên câu này (không thêm "Chưa chạy được:")
+LOI_TRUOC_KHI_GHI ="Kết quả tìm kiếm không phải của dòng này"     # lỗi của ohdemo_engine ở bước tìm, trước khi ghi
 
 
 def gui(**tin):
@@ -28,6 +31,23 @@ def gui(**tin):
         print(json.dumps(tin, ensure_ascii=False), flush=True)
     except OSError:
         pass                                # server đã tắt: vẫn xử lý xong người hiện tại rồi dừng
+
+
+def cham_moi_o(may, giay):
+    """Mỗi lần ghi chữ / chọn mục vào một ô của OH kéo dài ít nhất `giay` giây (để người xem theo kịp); 0 = nhanh nhất."""
+    if giay <= 0:
+        return
+    for ten in ("set_text", "select"):
+        goc = getattr(may, ten)
+
+        def cham(*a, _goc=goc, **k):
+            bat_dau = time.monotonic()
+            kq = _goc(*a, **k)
+            con = giay - (time.monotonic() - bat_dau)
+            if con > 0:
+                time.sleep(con)
+            return kq
+        setattr(may, ten, cham)
 
 
 def main():
@@ -54,7 +74,7 @@ def main():
             cua_so.append(h)
     win32gui.EnumWindows(xet, None)
     if not cua_so:
-        return gui(su_kien="loi", loi="Chưa thấy cửa sổ OH. Hãy mở OHDemo.exe rồi bấm lại.")
+        return gui(su_kien="loi", loi=OH_CHUA_MO)
     if len(cua_so) > 1:
         return gui(su_kien="loi", loi=f"Đang mở {len(cua_so)} cửa sổ OH. Chỉ để lại một cửa sổ để không ghi nhầm, rồi bấm lại.")
     cua = cua_so[0]
@@ -63,6 +83,7 @@ def main():
         if win32gui.IsIconic(cua):          # RPA không điều khiển được cửa sổ thu nhỏ: mở lại, không giành tiêu điểm
             win32gui.ShowWindow(cua, win32con.SW_SHOWNOACTIVATE)
         may = oh.OhDemoRPA()
+        cham_moi_o(may, float(viec.get("giay_moi_o") or 0))
         thu_muc = Path(viec["folder"])
         thu_muc.mkdir(parents=True, exist_ok=True)
         header = viec["header"]

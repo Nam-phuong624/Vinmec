@@ -6,11 +6,10 @@
 'use strict';
 
 const GOI_KHAM = { coban: 'Gói cơ bản', tieuchuan: 'Gói tiêu chuẩn' };
-const bvMoi = () => ({ data: null, state: 'ok', chon: new Set(), page: 1, noiLuu: 'web_bung', thuMuc: null, ketQua: null, busy: false, loi: '',
+const bvMoi = () => ({ data: null, state: 'ok', chon: new Set(), page: 1, xuatDang: false, xuatLoi: '', busy: false, loi: '',
   tim: '', kq: null, timLoi: '', timBusy: false, noiBat: '', chonGoi: '', inDang: '', tb: null, quetSeq: -1,
   oh: null, ohDaHoi: false, ohBoQua: true, ohLoi: '' });
 S.bv = bvMoi();
-const coChonThuMuc = () => typeof window.showDirectoryPicker === 'function';
 
 async function bvTai(ngay) {
   S.bv.state = 'loading'; render();
@@ -44,7 +43,7 @@ function bvView() {
     h('div', { class: 'bv-phai' },
       h('div', { class: 'dot' }, h('label', { for: 'bv-ngay', class: 'lbl' }, 'Ngày đăng ký'),
         h('input', { id: 'bv-ngay', class: 'in', type: 'date', value: d ? d.ngay : '', max: todayISO(),
-          onchange: (e) => { if (e.target.value) { b.ketQua = null; bvTai(e.target.value); } } })),
+          onchange: (e) => { if (e.target.value) bvTai(e.target.value); } })),
       oTim()));
   if (S.expired || !d) {
     const than = b.state === 'error' ? h('div', { class: 'empty bad panel', role: 'alert' }, h('div', { class: 'circ' }, ic('alert', 34, 2)), h('h2', {}, 'Không tải được danh sách'),
@@ -60,7 +59,7 @@ function bvView() {
   else {
     than = [
       h('div', { class: 'tw' }, h('table', { class: 'bv' }, h('caption', {}, `Người đăng ký ngày ${fmtDate(d.ngay)}`),
-        h('thead', {}, h('tr', {}, ['STT', 'Mã', 'Họ và tên', 'Công ty', 'Giới tính', 'Ngày sinh', 'CCCD', 'Số điện thoại', 'Gói khám', 'Ngày gửi', 'Giờ gửi', 'In phiếu khám'].map((t, i) => h('th', { scope: 'col', class: i === 0 ? 'n' : null }, t)))),
+        h('thead', {}, h('tr', {}, ['STT', 'Mã đăng ký', 'Họ và tên', 'Công ty', 'Giới tính', 'Ngày sinh', 'CCCD', 'Số điện thoại', 'Gói khám', 'Ngày gửi', 'Giờ gửi', 'In phiếu khám'].map((t, i) => h('th', { scope: 'col', class: i === 0 ? 'n' : null }, t)))),
         h('tbody', {}, rows.map((r, i) => h('tr', { 'data-ma': r.id, class: r.id === b.noiBat ? 'tim-thay' : null },
           h('td', { class: 'n' }, i + 1), h('td', { class: 'mk' }, r.id), h('td', { class: 'nm' }, h('button', { type: 'button', class: 'open ten-sua', id: 'bv-sua-' + r.id, title: 'Xem và sửa thông tin', onclick: () => moSua(r.id) }, r.ho_ten), r.bao_sai ? h('span', { class: 'bao-sai', title: 'Khách bấm “Chưa đúng” ở kiosk lúc ' + fmtTime(r.bao_sai) + '. In phiếu sau khi sửa để bỏ dấu.' }, ic('alert', 14, 2.4), 'Khách báo sai') : null), h('td', {}, tenCty(r.cong_ty_ma)), h('td', {}, r.gioi_tinh), h('td', {}, fmtDate(r.ngay_sinh)),
           h('td', {}, '********' + r.cccd4), h('td', {}, r.sdt_che || '—'), h('td', { class: 'goi-o' }, oGoi(r)), h('td', {}, fmtDate(r.thoi_gian_gui)), h('td', {}, fmtTime(r.thoi_gian_gui)),
@@ -70,19 +69,17 @@ function bvView() {
   const ds = h('section', { class: 'panel ds-bv', 'aria-label': 'Danh sách' },
     h('div', { class: 'sec-t pad' }, h('h2', {}, 'Danh sách đăng ký khám'),
       h('div', { class: 'xuat' }, !nXn ? h('span', { id: 'bv-ly-do' }, n ? 'Chưa có ai được công ty xác nhận.' : 'Ngày này chưa có đăng ký.') : null,
-        btn('Tải Excel', 'download', 'sec', () => { b.loi = ''; moOv('bv-xuat'); }, { id: 'bv-xuat', disabled: !nXn || b.state === 'loading', 'aria-describedby': nXn ? null : 'bv-ly-do' }),
+        btn(b.xuatDang ? 'Đang xuất…' : 'Tải Excel', 'download', 'sec', bvXuat, { id: 'bv-xuat', disabled: !nXn || b.state === 'loading' || b.xuatDang, 'aria-describedby': nXn ? null : 'bv-ly-do' }),
         btn(dangDua(b) ? 'Đang đưa vào OH…' : 'Tạo danh sách', 'send', '', () => { b.ohLoi = ''; b.ohBoQua = true; moOv('bv-oh'); },
           { id: 'bv-tao', disabled: !nXn || b.state === 'loading' || dangDua(b), 'aria-describedby': nXn ? null : 'bv-ly-do' }))),
     than);
 
-  const kq = b.ketQua ? h('div', { class: 'note ok kq', role: 'status', id: 'bv-ket-qua' }, ic('okc', 22, 2),
-    h('div', {}, h('p', {}, h('strong', {}, `Đã lưu ${b.ketQua.tep.length} file`), ' vào ', h('strong', {}, b.ketQua.noi)),
-      h('ul', {}, b.ketQua.tep.map((t) => h('li', {}, `${t.ten} — ${tenCty(t.cong_ty_ma)}, ${t.so_dong} người`))),
-      h('p', {}, 'Muốn đưa thẳng vào OH: dùng nút “Tạo danh sách”. Muốn chạy từ file này: mở RPA_OHDemo.exe, bấm “Chọn file…”, chọn file rồi bấm “Chạy RPA”.')),
-    h('button', { type: 'button', class: 'ico', 'aria-label': 'Đóng thông báo', onclick: () => { b.ketQua = null; render(); } }, ic('x', 20, 2))) : null;
 
+  const loiXuat = b.xuatLoi ? h('div', { class: 'note alert', role: 'alert', id: 'bv-xuat-loi' }, ic('alert', 20, 2),
+    h('p', {}, h('strong', {}, 'Chưa tải được Excel: '), b.xuatLoi),
+    h('button', { type: 'button', class: 'ico', 'aria-label': 'Đóng thông báo', onclick: () => { b.xuatLoi = ''; render(); } }, ic('x', 20, 2))) : null;
   const tbIn = thongBaoIn();                       // replaceChildren sẽ in chữ “null” nếu đưa null vào
-  return [header, h('main', {}, dau, ketQuaTim(), kq, khungOh(), ds), ...(tbIn ? [tbIn] : [])];
+  return [header, h('main', {}, dau, ketQuaTim(), ...(loiXuat ? [loiXuat] : []), khungOh(), ds), ...(tbIn ? [tbIn] : [])];
 }
 
 // Ô mã: lọc ngay bảng đăng ký theo mã (gõ "4", "ks4", "KS-0004") hoặc theo họ tên; Enter tìm cả ở ngày khác.
@@ -135,7 +132,7 @@ async function bvTim(v) {
     const r = await api('bv/tim?ma=' + encodeURIComponent(ma));
     if (S.bv !== b) return;
     b.kq = r; b.tim = r.id; b.noiBat = r.id;
-    if (r.ngay && b.data && r.ngay !== b.data.ngay) { b.ketQua = null; await bvTai(r.ngay); if (S.bv !== b) return; }   // danh sách sang ngày đăng ký của người này
+    if (r.ngay && b.data && r.ngay !== b.data.ngay) { await bvTai(r.ngay); if (S.bv !== b) return; }   // danh sách sang ngày đăng ký của người này
   } catch (e) {
     if (S.bv !== b) return;
     b.timBusy = false;
@@ -225,8 +222,9 @@ function hopOh() {
         daVao && !b.ohBoQua ? note('warn', 'alert', h('strong', {}, 'Chạy lại người đã nhập: '), 'những chỗ đã sửa tay trên OH có thể bị ghi đè bằng dữ liệu đăng ký.') : null,
         loi.length ? note('warn', 'alert', h('strong', {}, `${loi.length} người cần xem lại: `), 'RPA sẽ đưa họ vào danh sách lỗi hoặc để điền tay.') : null,
         loi.length ? h('ul', { class: 'can-xem', 'aria-label': 'Người cần xem lại' }, loi.map((r) => h('li', {}, h('b', {}, `${r.id} · ${r.ho_ten}`), ': ' + r.van_de))) : null,
-        note('', 'info', 'Mở sẵn OHDemo.exe (một cửa sổ) trên máy này và hạn chế thao tác trên OH trong lúc chạy. Không chạy RPA_OHDemo.exe cùng lúc. Hồ sơ mới đã tạo trên OH không xóa được bằng RPA.'),
-        b.ohLoi ? h('div', { class: 'note alert', role: 'alert', id: 'oh-loi' }, ic('alert', 20, 2), h('p', {}, h('strong', {}, 'Chưa chạy được: '), b.ohLoi)) : null),
+        // lỗi "OH chưa mở" hiện nguyên câu; lỗi khác có thêm "Chưa chạy được:"
+        b.ohLoi ? h('div', { class: 'note alert', role: 'alert', id: 'oh-loi' }, ic('alert', 20, 2),
+          h('p', {}, b.ohLoi.startsWith('Ứng dụng OH chưa được khởi động') ? null : h('strong', {}, 'Chưa chạy được: '), b.ohLoi)) : null),
       h('div', { class: 'ft' }, btn('Hủy', null, 'sec', dongOv, { id: 'b-cancel' }),
         btn(b.busy ? 'Đang nối với OH…' : `Đưa ${gui.length} người vào OH`, 'send', '', ohChay, { id: 'oh-do', disabled: b.busy || !gui.length }))));
 }
@@ -237,7 +235,7 @@ async function ohChay() {
   b.busy = true; b.ohLoi = ''; render();
   try {
     const r = await api('bv/oh/chay', { body: { ngay: d.ngay, cong_ty: d.cong_ty.map((c) => c.ma).filter((m) => b.chon.has(m)), bo_qua_da_vao: b.ohBoQua } });
-    b.busy = false; S.ov = 'none'; S.opener = null; b.oh = r.luot; b.ketQua = null; b.ohDaHoi = true;
+    b.busy = false; S.ov = 'none'; S.opener = null; b.oh = r.luot; b.ohDaHoi = true;
     render();
     const el = document.getElementById('bv-oh');
     if (el) el.scrollIntoView({ block: 'start' });
@@ -331,7 +329,7 @@ function khungOh() {
     l && chay ? h('progress', { max: tong, value: xong, 'aria-label': 'Đã xử lý' }) : null,
     l && l.thong_bao ? h('div', { class: 'note alert', role: 'alert' }, ic('alert', 20, 2), h('p', {}, l.thong_bao)) : null,
     h('div', { class: 'tw oh-bang' }, h('table', { class: 'oh-t' }, h('caption', {}, 'Kết quả đưa từng người vào OH'),
-      h('thead', {}, h('tr', {}, ['STT', 'Mã', 'Họ và tên', 'Công ty', 'Trạng thái'].map((t, i) => h('th', { scope: 'col', class: i === 0 ? 'n' : null }, t)))),
+      h('thead', {}, h('tr', {}, ['STT', 'Mã đăng ký', 'Họ và tên', 'Công ty', 'Trạng thái'].map((t, i) => h('th', { scope: 'col', class: i === 0 ? 'n' : null }, t)))),
       bang)));
 }
 
@@ -432,93 +430,52 @@ function bvOverlay() {
   if (S.ov === 'bv-goi') return hopGoi();
   if (S.ov === 'bv-oh' && S.bv.data) return hopOh();
   if (S.ov === 'bv-sua') return hopSua();
-  if (S.ov !== 'bv-xuat' || !S.bv.data) return null;
-  const b = S.bv, d = b.data, tatCa = dongDaChon(), rows = tatCa.filter((r) => r.goi), choXn = tatCa.length - rows.length;
-  const theoCty = d.cong_ty.filter((c) => b.chon.has(c.ma) && rows.some((r) => r.cong_ty_ma === c.ma)).map((c) => ({ ten: c.ten, so: rows.filter((r) => r.cong_ty_ma === c.ma).length }));
-  const loi = rows.filter((r) => r.van_de).length, daXuat = rows.filter((r) => r.da_xuat).length;
-  const thieuThuMuc = b.noiLuu === 'thu_muc' && coChonThuMuc() && !b.thuMuc;
-  const radio = (val, tieuDe, phu, extra) => h('label', { class: 'rad' + (b.noiLuu === val ? ' on' : '') },
-    h('input', { type: 'radio', name: 'noi', id: 'bv-noi-' + val, checked: b.noiLuu === val, onchange: () => { b.noiLuu = val; b.loi = ''; render(); } }),
-    h('span', {}, h('b', {}, tieuDe), h('small', {}, phu), extra || null));
-  const note = (cls, icon, ...kids) => h('div', { class: 'note ' + cls, role: 'note' }, ic(icon, 20, 2), h('p', {}, ...kids));
-  const dlg = h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bvx-title' },
-    h('div', { class: 'hd' }, h('h2', { id: 'bvx-title' }, 'Tải Excel'), closeBtn(dongOv)),
-    h('div', { class: 'bd' },
-      h('div', {}, h('p', {}, 'Ngày đăng ký: ', h('strong', {}, fmtDate(d.ngay)), ' · ', h('strong', {}, `${rows.length} người`), ' · mỗi công ty một file:'),
-        h('ul', { class: 'cols' }, theoCty.map((c) => h('li', {}, ic('file', 18, 2), `${c.ten}: ${c.so} người`)))),
-      choXn ? note('warn', 'info', h('strong', {}, `${choXn} người chờ công ty xác nhận `), 'không có trong file.') : null,
-      loi ? note('warn', 'alert', h('strong', {}, `${loi} người cần xem lại: `), 'vẫn nằm trong file, nhưng RPA sẽ chuyển họ vào danh sách lỗi hoặc cần điền tay.') : null,
-      loi ? h('ul', { class: 'can-xem', 'aria-label': 'Người cần xem lại' }, rows.filter((r) => r.van_de).map((r) => h('li', {}, h('b', {}, `${r.id} · ${r.ho_ten}`), ': ' + r.van_de))) : null,
-      daXuat ? note('warn', 'alert', h('strong', {}, `${daXuat} người đã từng xuất. `), 'Nếu chạy RPA lại, những chỗ đã sửa tay trên OH sẽ bị ghi đè bằng dữ liệu đăng ký.') : null,
-      note('warn', 'lock', h('strong', {}, 'File chứa đủ CCCD và số điện thoại. '), 'Chỉ lưu ở nơi được bảo vệ và xóa khi không còn cần. File không chứa tiền sử bệnh.'),
-      h('fieldset', { class: 'noi' }, h('legend', {}, 'Nơi lưu'),
-        radio('web_bung', 'Thư mục web bung của hôm nay', `${d.thu_muc_mac_dinh} (trên máy chạy hệ thống)`),
-        radio('thu_muc', coChonThuMuc() ? 'Chọn thư mục khác' : 'Tải về máy', coChonThuMuc() ? (b.thuMuc ? `Đã chọn thư mục: ${b.thuMuc.name}` : 'Chưa chọn thư mục') : 'Trình duyệt này chưa hỗ trợ chọn thư mục; file vào thư mục Tải xuống.',
-          coChonThuMuc() ? btn('Chọn thư mục…', 'file', 'sec sm', (e) => { e.preventDefault(); chonThuMuc(); }, { id: 'bv-pick' }) : null)),
-      b.loi ? h('div', { class: 'note alert', role: 'alert' }, ic('alert', 20, 2), h('p', {}, h('strong', {}, 'Lỗi: '), b.loi)) : null),
-    h('div', { class: 'ft' }, btn('Hủy', null, 'sec', dongOv, { id: 'b-cancel' }),
-      btn(b.busy ? 'Đang xuất…' : `Xuất ${theoCty.length} file`, 'download', '', bvXuat, { id: 'bv-do', disabled: b.busy || thieuThuMuc })));
-  return h('div', { class: 'dim', onmousedown: (e) => { if (e.target === e.currentTarget && !b.busy) dongOv(); } }, dlg);
+  return null;
 }
 
-async function chonThuMuc() {
-  try {
-    S.bv.thuMuc = await window.showDirectoryPicker({ id: 'ksk-rpa', mode: 'readwrite' });
-    S.bv.noiLuu = 'thu_muc'; S.bv.loi = '';
-  } catch (e) {
-    if (e.name !== 'AbortError') S.bv.loi = 'Không mở được hộp chọn thư mục: ' + e.message;
+// "Tải Excel": mỗi lần bấm mở hộp chọn thư mục (Edge/Chrome), lưu mỗi công ty đang tích một file vào thư mục đã chọn.
+// Trình duyệt không chọn được thư mục: file vào thư mục Tải xuống. Xong không hiện thông báo; chỉ báo khi lỗi.
+async function bvXuat() {
+  const b = S.bv, d = b.data;
+  if (b.xuatDang || !d) return;
+  b.xuatLoi = '';
+  let dir = null;
+  if (typeof window.showDirectoryPicker === 'function') {
+    try { dir = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' }); }   // gọi ngay trong lúc bấm (yêu cầu của trình duyệt)
+    catch (e) {
+      if (e.name === 'AbortError') return;                    // người dùng bấm Hủy trong hộp chọn thư mục
+      b.xuatLoi = 'Không mở được hộp chọn thư mục: ' + e.message; render(); return;
+    }
   }
-  render();
+  b.xuatDang = true; render();
+  try {
+    const r = await api('bv/xuat', { body: { ngay: d.ngay, cong_ty: d.cong_ty.map((c) => c.ma).filter((m) => b.chon.has(m)), noi_luu: 'tra_ve' } });
+    for (const t of r.tep) {
+      const bytes = Uint8Array.from(atob(t.noi_dung), (c) => c.charCodeAt(0));
+      if (dir) await ghiVaoThuMuc(dir, t.ten, bytes);
+      else luuFile(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), t.ten);
+    }
+    await api('bv/xac-nhan', { body: { lan_id: r.lan_id } });   // chỉ đánh dấu "đã xuất" khi đã ghi xong
+    b.xuatDang = false;
+    await bvTai(d.ngay);
+    render();
+  } catch (e) {
+    b.xuatDang = false;
+    if (e.status === 401) return xuLy401(e);
+    b.xuatLoi = e.status ? e.message : 'Không lưu được file: ' + e.message;
+    render();
+  }
 }
 
-// Ghi vào thư mục người dùng đã chọn; không ghi đè file đã có (thêm _2, _3...).
+// Ghi vào thư mục đã chọn; không ghi đè file đã có (thêm _2, _3...).
 async function ghiVaoThuMuc(dir, ten, bytes) {
   const goc = ten.replace(/\.xlsx$/, '');
   let name = ten;
   for (let i = 2; ; i++) {
-    try { await dir.getFileHandle(name); name = `${goc}_${i}.xlsx`; } catch (e) { if (e.name === 'NotFoundError') break; throw e; }
+    try { await dir.getFileHandle(name); name = `${goc}_${i}.xlsx`; } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') break; throw e; }
   }
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   await w.write(bytes);
   await w.close();
   return name;
-}
-
-async function bvXuat() {
-  const b = S.bv, d = b.data;
-  if (b.busy) return;
-  b.busy = true; b.loi = ''; render();
-  try {
-    const body = { ngay: d.ngay, cong_ty: d.cong_ty.map((c) => c.ma).filter((m) => b.chon.has(m)), noi_luu: b.noiLuu === 'web_bung' ? 'web_bung' : 'tra_ve' };
-    let ketQua;
-    if (body.noi_luu === 'web_bung') {
-      const r = await api('bv/xuat', { body });
-      ketQua = { noi: r.thu_muc, tep: r.tep };
-    } else {
-      const dir = coChonThuMuc() ? b.thuMuc : null;
-      if (dir && dir.queryPermission && (await dir.queryPermission({ mode: 'readwrite' })) !== 'granted'
-        && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Chưa được phép ghi vào thư mục đã chọn.');
-      const r = await api('bv/xuat', { body });
-      const tep = [];
-      for (const t of r.tep) {
-        const bytes = Uint8Array.from(atob(t.noi_dung), (c) => c.charCodeAt(0));
-        let ten = t.ten;
-        if (dir) ten = await ghiVaoThuMuc(dir, t.ten, bytes);
-        else luuFile(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), t.ten);
-        tep.push({ ...t, ten });
-      }
-      await api('bv/xac-nhan', { body: { lan_id: r.lan_id } });   // chỉ đánh dấu "đã xuất" khi đã ghi xong
-      ketQua = { noi: dir ? `thư mục “${dir.name}”` : 'thư mục Tải xuống của trình duyệt', tep };
-    }
-    b.busy = false; S.ov = 'none';
-    await bvTai(d.ngay);
-    S.bv.ketQua = ketQua; render();
-    const el = document.getElementById('bv-ket-qua');
-    if (el) el.scrollIntoView({ block: 'center' });
-  } catch (e) {
-    b.busy = false;
-    if (e.status === 401) return xuLy401(e);
-    b.loi = e.status ? e.message : 'Không lưu được file: ' + e.message;
-    render();
-  }
 }
