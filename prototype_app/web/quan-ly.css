@@ -136,7 +136,7 @@ thead th button .ar { font-size: 12px; color: var(--input); }
 thead th[aria-sort="ascending"] button .ar, thead th[aria-sort="descending"] button .ar { color: var(--action); }
 tbody td { height: 56px; padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
-tbody td .open { background: none; border: 0; padding: 0; color: var(--action); font-weight: 600; text-decoration: underline; text-align: left; text-transform: uppercase; }
+tbody td .open { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: none; text-align: left; text-transform: uppercase; cursor: pointer; }   /* tên bấm được để xem chi tiết, hiện như chữ thường */
 .tm { color: var(--ink2); margin-left: 4px; }
 .pg { padding: 16px 20px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pg p { color: var(--ink2); font-size: 14px; }
@@ -408,7 +408,8 @@ table.ds-t thead th { position: sticky; top: 0; z-index: 1; height: 42px; }
 table.ds-t td { padding: 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
 table.ds-t td.n, table.ds-t th.n { width: 48px; text-align: center; padding: 0 6px; color: var(--ink2); }
 table.ds-t input.o { width: 100%; height: 38px; border: 0; padding: 0 10px; font: inherit; background: transparent; outline: none; }
-table.ds-t input.o:focus { box-shadow: inset 0 0 0 2px var(--action); background: #F5FBFA; }
+table.ds-t select.o { width: 100%; height: 38px; border: 0; padding: 0 6px; font: inherit; background: transparent; outline: none; cursor: pointer; }
+table.ds-t input.o:focus, table.ds-t select.o:focus { box-shadow: inset 0 0 0 2px var(--action); background: #F5FBFA; }
 table.ds-t td.sai { background: #FDECEC; }
 table.ds-t td.sai input.o { color: var(--err); }
 .ds-duoi { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

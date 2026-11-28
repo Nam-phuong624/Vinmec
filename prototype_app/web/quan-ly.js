@@ -246,7 +246,7 @@ function dongCongTy() {
 const NHOM_LOC = { tat_ca: 'Tất cả', chua: 'Chưa đăng ký', da: 'Đã đăng ký', cho: 'Chờ xác nhận' };
 function locCongTy(rows) {
   const nq = norm(S.q.trim());
-  return rows.filter((r) => (!nq || norm(r.ho_ten + ' ' + r.ma).includes(nq))
+  return rows.filter((r) => (!nq || norm(r.ho_ten + ' ' + r.ma + ' ' + (r.reg ? r.reg.id : '')).includes(nq))
     && (!S.from || (r.thoi_gian_gui && r.thoi_gian_gui.slice(0, 10) >= S.from)) && (!S.to || (r.thoi_gian_gui && r.thoi_gian_gui.slice(0, 10) <= S.to))
     && (S.nhom === 'chua' ? !r.reg : S.nhom === 'da' ? !!r.reg : S.nhom === 'cho' ? !!r.reg && r.reg.xac_nhan === 'cho' : true));
 }
@@ -274,7 +274,7 @@ function mainView() {
   const tools = h('div', { class: 'tools' },
     h('div', { class: 'fld grow' },
       h('div', { class: 'sbox' }, ic('search', 20, 2),
-        h('input', { id: 'timkiem', class: 'in', type: 'search', value: S.q, placeholder: 'Tìm theo họ tên hoặc mã khám', 'aria-label': 'Tìm theo họ tên hoặc mã khám', autocomplete: 'off',
+        h('input', { id: 'timkiem', class: 'in', type: 'search', value: S.q, placeholder: 'Tìm theo họ tên, mã khám hoặc mã đăng ký', 'aria-label': 'Tìm theo họ tên, mã khám hoặc mã đăng ký', autocomplete: 'off',
           oninput: (e) => { S.q = e.target.value; render(); } }))),
     h('fieldset', { class: 'dates' }, h('legend', {}, 'Ngày gửi'),
       h('div', { class: 'row' }, h('label', { for: 'tungay' }, 'Từ'),
@@ -314,11 +314,12 @@ function mainView() {
     body = [
       h('div', { class: 'tw' }, h('table', { class: 'ct' },
         h('caption', {}, `Danh sách khám của ${S.cty.ten}`),
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'n' }, 'STT'), th('ma', 'Mã khám'), th('name', 'Họ và tên'), th('g', 'Giới tính'), th('dob', 'Ngày sinh'),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'n' }, 'STT'), th('ma', 'Mã khám'), h('th', { scope: 'col', title: 'Cấp khi nhân viên gửi khai báo; dùng tại bệnh viện (mã vạch, kiosk, in phiếu)' }, 'Mã đăng ký'), th('name', 'Họ và tên'), th('g', 'Giới tính'), th('dob', 'Ngày sinh'),
           h('th', { scope: 'col' }, 'Số điện thoại'), th('sent', 'Đăng ký'), h('th', { scope: 'col' }, 'Xác nhận'), h('th', { scope: 'col' }, 'Zalo'))),
         h('tbody', {}, list.map((r, i) => h('tr', { class: r.reg && r.reg.xac_nhan === 'loai' ? 'loai' : null, 'data-ma': r.ma || null },
           h('td', { class: 'n' }, i + 1),
           h('td', { class: 'mk' }, r.ma || '—'),
+          h('td', { class: 'mk', id: 'madk-' + (r.ma || r.reg.id) }, r.reg ? r.reg.id : '—'),      // mã đăng ký: chỉ có khi đã khai báo
           h('td', {}, r.reg ? h('button', { type: 'button', class: 'open', id: 'mo-' + r.reg.id, onclick: () => moOv('detail', r.reg.id) }, r.ho_ten) : h('span', { class: 'ten-ds' }, r.ho_ten)),
           h('td', {}, r.gioi_tinh), h('td', {}, fmtDate(r.ngay_sinh)), h('td', {}, r.sdt || '—'),
           h('td', { id: 'dk-' + (r.ma || r.reg.id) }, r.reg ? h('span', { class: 'dk-ok' }, 'Đã đăng ký ', h('small', {}, fmtLuc(r.reg.thoi_gian_gui))) : h('span', { class: 'dk-chua' }, 'Chưa đăng ký')),
@@ -329,16 +330,7 @@ function mainView() {
 
   const main = h('main', {},
     h('div', { class: 'head' }, h('h1', {}, 'Danh sách đã đăng ký')),
-    h('div', { class: 'sum' },
-      h('div', { class: 'count', id: 'ds-tong' }, h('div', { class: 'circ', 'aria-hidden': 'true' }, ic('users', 24, 2)),
-        h('p', {}, 'Đã đăng ký: ', h('strong', {}, stErr || stLoad ? '—' : String(soDk)), stErr || stLoad ? null : ` / ${all.length} người`,
-          soChuaDk && !stErr && !stLoad ? [' · ', h('span', { class: 'cho' }, `Chưa đăng ký: ${soChuaDk}`)] : null)),
-      stErr || stLoad || !regs.length ? null : h('div', { class: 'count xn-tong', id: 'xn-tong' }, h('div', { class: 'circ', 'aria-hidden': 'true' }, ic('check', 24, 2)),
-        h('p', {}, 'Đã xác nhận: ', h('strong', {}, String(soXn)), soCho ? [' · ', h('span', { class: 'cho' }, `Chờ xác nhận: ${soCho}`)] : null,
-          soLoai ? ` · Đã loại: ${soLoai}` : null))),
-    S.toast ? h('div', { class: 'toast', role: 'status' }, ic('okc', 22, 2),
-      S.toast.text ? h('p', {}, S.toast.text) : h('p', {}, 'Đã tải xuống ', h('strong', {}, S.toast.name), ` (${S.toast.n} dòng).`),
-      h('button', { type: 'button', class: 'ico', 'aria-label': 'Đóng thông báo', onclick: () => { S.toast = null; render(); } }, ic('x', 20, 2))) : null,
+    // không hiện thẻ tổng hợp và dòng thông báo: bảng nằm ngay dưới tiêu đề (số lượng xem ở các nút lọc nhanh)
     h('section', { class: 'panel', 'aria-label': 'Danh sách khám' }, tools, stEmpty || stErr || stLoad ? null : nhom, lyDo, body));
   return [header, main];
 }
@@ -394,6 +386,9 @@ function danDuLieu(ev, r0, c0) {                           // Ctrl+V: dán nhi�
   const txt = ev.clipboardData && ev.clipboardData.getData('text/plain');
   if (!txt || (!txt.includes('\t') && !txt.includes('\n'))) return;   // dán 1 ô: để trình duyệt tự xử lý
   ev.preventDefault();
+  danVanBan(txt, r0, c0);
+}
+function danVanBan(txt, r0, c0) {
   const dong = txt.replace(/\r/g, '').split('\n'); if (dong[dong.length - 1] === '') dong.pop();
   let o = dong.map((l) => l.split('\t'));
   const x = S.them, keys = COT_DS.map((c) => c[0]);
@@ -403,8 +398,10 @@ function danDuLieu(ev, r0, c0) {                           // Ctrl+V: dán nhi�
   else cot = o[0].map((_, j) => keys[c0 + j] || null);
   o.forEach((cells, i) => {
     while (x.rows.length <= r0 + i) x.rows.push(dongTrong());
-    cells.forEach((v, j) => { if (cot[j]) x.rows[r0 + i][cot[j]] = v.trim(); });
+    cells.forEach((v, j) => { if (cot[j]) x.rows[r0 + i][cot[j]] = cot[j] === 'gioi_tinh' ? (gioiTinh(v) || v.trim()) : v.trim(); });
   });
+  const cuoi = x.rows[x.rows.length - 1];
+  if (cuoi.ho_ten || cuoi.ngay_sinh || cuoi.gioi_tinh || cuoi.sdt) x.rows.push(dongTrong());   // luôn còn một dòng trống ở cuối
   x.srv = {}; luuNhap(); S.focusOv = false; render();
 }
 async function luuDanhSach() {
@@ -507,34 +504,45 @@ function overlay() {
   if (S.ov === 'them' && S.them) {
     const x = S.them;
     const kiem = x.rows.map((r) => loiDong(r));
-    const soDong = kiem.filter(Boolean).length, soLoi = kiem.filter((e) => e && Object.keys(e).length).length;
+    // vẽ lại SAU khi con trỏ đã sang ô mới (Tab / bấm chuột), để không kéo con trỏ về ô cũ
+    const veLai = () => setTimeout(() => { x.srv = {}; S.focusOv = false; render(); }, 0);
+    const themDongCuoi = (i) => { if (i === x.rows.length - 1) { x.rows.push(dongTrong()); veLai(); } };   // nhập vào dòng cuối: thêm dòng trống
+    const diChuyen = (ev, i, j, chon) => {
+      const di = ev.key === 'Enter' || (!chon && ev.key === 'ArrowDown') ? 1 : !chon && ev.key === 'ArrowUp' ? -1 : 0;   // ô chọn: mũi tên để đổi Nam/Nữ
+      if (!di) return;
+      ev.preventDefault();
+      if (i + di >= x.rows.length) { x.rows.push(dongTrong()); S.focusOv = false; render(); }
+      const n = document.getElementById(`g-${Math.max(0, i + di)}-${j}`); if (n) { n.focus(); if (n.select) n.select(); }
+    };
     const o = (r, i, k, j) => {
       const e = (kiem[i] || {})[k] || ((x.srv[String(kiem.slice(0, i + 1).filter(Boolean).length)] || {})[k]);
-      return h('td', { class: e ? 'sai' : null, title: e || null }, h('input', { id: `g-${i}-${j}`, class: 'o', value: r[k], 'aria-label': `${COT_DS[j][1]} dòng ${i + 1}`, 'aria-invalid': e ? 'true' : null,
-        oninput: (ev) => { r[k] = ev.target.value; luuNhap(); },
-        onchange: () => { x.srv = {}; S.focusOv = false; render(); },
+      const chung = { id: `g-${i}-${j}`, class: 'o', 'aria-label': `${COT_DS[j][1]} dòng ${i + 1}`, 'aria-invalid': e ? 'true' : null };
+      if (k === 'gioi_tinh') {                                    // giới tính: chọn Nam / Nữ (dán vẫn tự điền)
+        const gt = gioiTinh(r[k]), la = r[k] && !gt ? r[k] : null;          // giá trị dán vào không phải Nam/Nữ: vẫn hiện để sửa (ô đỏ)
+        return h('td', { class: e ? 'sai' : null, title: e || null }, h('select', { ...chung,
+          onchange: (ev) => { r[k] = ev.target.value; luuNhap(); themDongCuoi(i); veLai(); },
+          onpaste: (ev) => {                                       // dán vào ô chọn: 1 giá trị ("nam", "Nữ"…) hoặc cả bảng
+            const t = ev.clipboardData && ev.clipboardData.getData('text/plain');
+            if (t) { ev.preventDefault(); danVanBan(t, i, j); }
+          },
+          onkeydown: (ev) => diChuyen(ev, i, j, true) },
+          h('option', { value: '', selected: !r[k] }, ''), la ? h('option', { value: la, selected: true }, la) : null,
+          ['Nam', 'Nữ'].map((v) => h('option', { value: v, selected: gt === v }, v))));
+      }
+      return h('td', { class: e ? 'sai' : null, title: e || null }, h('input', { ...chung, value: r[k],
+        oninput: (ev) => { r[k] = ev.target.value; luuNhap(); if (ev.target.value) themDongCuoi(i); },
+        onchange: veLai,
         onpaste: (ev) => danDuLieu(ev, i, j),
-        onkeydown: (ev) => {
-          const di = ev.key === 'Enter' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
-          if (!di) return;
-          ev.preventDefault();
-          if (i + di >= x.rows.length) { x.rows.push(dongTrong()); S.focusOv = false; render(); }
-          const n = document.getElementById(`g-${Math.max(0, i + di)}-${j}`); if (n) { n.focus(); n.select(); }
-        } }));
+        onkeydown: (ev) => diChuyen(ev, i, j, false) }));
     };
     const d = wrap('rong-lon', false, [hd('ds-title', 'Thêm danh sách khám'),
       h('div', { class: 'bd form-ds' },
-        h('p', {}, 'Gõ hoặc ', h('b', {}, 'dán từ Excel'), ' (chọn các ô trong Excel → Ctrl+C → bấm vào ô đầu tiên ở đây → Ctrl+V). Dán cả bảng có dòng tiêu đề thì các cột tự xếp đúng chỗ, cột thừa bị bỏ qua. Mỗi người được cấp một mã khám để khai báo.'),
         h('div', { class: 'tw bang-ds' }, h('table', { class: 'ds-t' },
           h('caption', {}, 'Danh sách nhân viên khám'),
           h('thead', {}, h('tr', {}, h('th', { class: 'n', scope: 'col' }, '#'), COT_DS.map(([, t]) => h('th', { scope: 'col' }, t, ' *')))),
           h('tbody', {}, x.rows.map((r, i) => h('tr', {}, h('td', { class: 'n' }, i + 1), COT_DS.map(([k], j) => o(r, i, k, j))))))),
-        h('div', { class: 'ds-duoi' },
-          h('p', { class: 'xn-tom', role: 'status', id: 'ds-tom' }, `${soDong} dòng có dữ liệu`, soLoi ? [' · ', h('span', { class: 'do' }, `${soLoi} dòng còn lỗi (ô tô đỏ)`)] : ' · hợp lệ'),
-          btn('Thêm 10 dòng', 'plus', 'sec sm', () => { for (let k = 0; k < 10; k++) x.rows.push(dongTrong()); S.focusOv = false; render(); }, { id: 'ds-them-dong' }),
-          btn('Xóa hết', null, 'sec sm', () => { x.rows = Array.from({ length: 10 }, dongTrong); x.srv = {}; luuNhap(); S.focusOv = false; render(); }, { id: 'ds-xoa' })),
         x.loi ? h('div', { class: 'note alert', role: 'alert' }, ic('alert', 20, 2), h('p', {}, h('strong', {}, 'Chưa lưu được: '), x.loi)) : null),
-      h('div', { class: 'ft' }, btn('Hủy', null, 'sec', dongOv, { id: 'b-cancel' }),
+      h('div', { class: 'ft' }, btn('Hủy', null, 'sec', () => { try { localStorage.removeItem(khoaNhapDs()); } catch { /* bỏ qua */ } dongOv(); }, { id: 'b-cancel' }),   // Hủy: bỏ bản nháp
         btn(x.busy ? 'Đang lưu…' : 'Lưu và cấp mã khám', 'check', '', luuDanhSach, { id: 'ds-luu', disabled: x.busy }))]);
     d.firstChild.setAttribute('aria-labelledby', 'ds-title');
     return d;
@@ -688,7 +696,8 @@ function render() {
   window.scrollTo(0, y);
   if (ov && S.focusOv) {
     S.focusOv = false;
-    const f = ov.querySelector('button, input, [href]'); if (f) f.focus({ preventScroll: true });
+    const f = (S.ov === 'them' && document.getElementById('g-0-0')) || ov.querySelector('button, input, [href]');   // bảng nhập danh sách: ô đầu tiên
+    if (f) f.focus({ preventScroll: true });
   } else if (!ov && S.opener && !id) {
     const o = document.getElementById(S.opener); S.opener = null; if (o) o.focus({ preventScroll: true });
   } else if (id) {
