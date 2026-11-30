@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Xuất các bản khai báo trong data/khai_bao.json ra file Excel đúng định dạng RPA_OHDemo đọc.
+"""Xuất các bản khai báo trong cơ sở dữ liệu (data/ksk.db) ra file Excel đúng định dạng RPA_OHDemo đọc.
 
 Cách dùng thường ngày là trang bệnh viện (/quan-ly), không cần lệnh này. Công cụ này làm cùng việc từ dòng lệnh:
 tạo file Excel đúng định dạng RPA đọc; trong RPA_OHDemo bấm "Chọn file…" để chọn file rồi "Chạy RPA".
-Chỉ ĐỌC khai_bao.json, không sửa gì trong đó và không đụng vào OH.
+Chỉ ĐỌC dữ liệu khai báo, không sửa gì trong đó và không đụng vào OH. Các trường nhạy cảm trong file đã mã hóa được giải
+bằng khóa cạnh file dữ liệu (xem tools/ma_hoa_du_lieu.py); file Excel xuất ra là dạng thường để RPA đọc.
 
 Chạy (từ thư mục prototype_app):
     python tools/xuat_cho_rpa.py                    # các bản khai báo của hôm nay -> web bung\\<hôm nay>\\
@@ -16,6 +17,7 @@ thì RPA ghi đè bằng dữ liệu đăng ký.
 Sau khi ghi, công cụ chạy thử bộ kiểm tra của RPA (nếu thấy Prototype/RPA) để báo trước dòng nào RPA sẽ từ chối.
 """
 import argparse
+import importlib.util
 import json
 import sys
 from datetime import date, datetime
@@ -54,9 +56,30 @@ def dong(rec, quoc_tich):
             cn.get("so_dien_thoai", ""), quoc_tich, rec["cong_ty"]["ten"], gt["cccd"], "", rec["ma"]]
 
 
+def mo_dun_ma_hoa():
+    spec = importlib.util.spec_from_file_location("ksk_ma_hoa_du_lieu", Path(__file__).resolve().parent / "ma_hoa_du_lieu.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def doc_ban_ghi(db_path, ngay, tat_ca):
-    with open(db_path, encoding="utf-8") as f:
-        db = json.load(f)
+    db_path = Path(db_path).resolve()
+    csdl = db_path if db_path.suffix.lower() in (".db", ".sqlite", ".sqlite3") else db_path.with_name("ksk.db")
+    mh = mo_dun_ma_hoa()
+    try:
+        if csdl.exists():                                   # cơ sở dữ liệu SQLite: đọc bằng lớp lưu trữ của server
+            spec = importlib.util.spec_from_file_location("ksk_server", APP / "server.py")
+            sv = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sv)
+            sv.DB_FILE = db_path
+            db = sv.doc_db()
+        else:                                               # dữ liệu cũ dạng file JSON
+            with open(db_path, encoding="utf-8") as f:
+                db = json.load(f)
+            mh.giai_ma_db(db, mh.khoa(db_path.parent, tao_moi=False) if mh.file_co_ban_ma(db_path) else None)
+    except mh.LoiKhoa as e:
+        sys.exit(f"Không đọc được dữ liệu đã mã hóa: {e}")
     ds = db.get("khai_bao", [])
     if tat_ca:
         return ds
@@ -120,7 +143,7 @@ def main():
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--db", default=str(APP / "data" / "khai_bao.json"), help="file khai báo (mặc định data/khai_bao.json)")
+    ap.add_argument("--db", default=str(APP / "data" / "ksk.db"), help="cơ sở dữ liệu SQLite (mặc định data/ksk.db; file khai_bao.json cũ vẫn đọc được)")
     ap.add_argument("--ngay", help="DD-MM-YYYY (mặc định hôm nay)")
     ap.add_argument("--tat-ca", action="store_true", help="xuất mọi bản khai báo, bất kể ngày")
     ap.add_argument("--out", help="thư mục lưu file (mặc định: prototype_app\\web bung\\<ngày>)")

@@ -143,6 +143,7 @@
     "cau_benh_khac": 22
   },
   "rpa_giay_moi_o": 1,
+  "cho_mat_khau_rong": true,
   "ho_tro": {
     "dien_thoai": "1900 xxxx",
     "gio_lam_viec": "[Thứ Hai – Thứ Bảy, 7:00 – 16:30]"

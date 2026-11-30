@@ -74,7 +74,7 @@ const S = {
   state: 'ok', q: '', from: '', to: '', sk: 'name', dir: 1, page: 1, ov: 'none', sel: null, toast: null, expired: false,
   loginErr: '', tendn: '', pw: false, busy: false, copied: false, exportBusy: false, exportErr: '', idleSec: 900, opener: null, focusOv: false,
   goiKham: { coban: 'Gói cơ bản', tieuchuan: 'Gói tiêu chuẩn' }, xn: null,
-  ds: [], batBuocMa: true, nhom: 'tat_ca', them: null, zaloBusy: false, zaloLoi: '', zaloNhom: 'chua_gui',
+  ds: [], batBuocMa: true, nhom: 'tat_ca', them: null, zaloBusy: false,
 };
 const PER = 10;
 let lastPing = Date.now(); // lần cuối trình duyệt báo với máy chủ (mọi lệnh gọi API đều tính)
@@ -110,7 +110,7 @@ function chamHoatDong() {
 
 function clearData() { Object.assign(S, { rows: [], dots: [], sel: null, ov: 'none', toast: null, xn: null, ds: [], them: null, nhom: 'tat_ca', q: '', from: '', to: '', page: 1, sk: 'name', dir: 1, copied: false, exportErr: '', bv: bvMoi() }); }
 function expire() { clearData(); clearTimeout(idleTimer); S.view = 'main'; S.expired = true; S.state = 'ok'; render(); }
-function toLogin(msg) { clearData(); clearTimeout(idleTimer); Object.assign(S, { view: 'login', expired: false, loginErr: msg || '', busy: false }); render(); }
+function toLogin(msg) { mkVuaDangNhap = null; clearData(); clearTimeout(idleTimer); Object.assign(S, { view: 'login', expired: false, loginErr: msg || '', busy: false }); render(); }
 function xuLy401(e) { if (e.data && e.data.het_phien) expire(); else toLogin(); }
 
 function apDung(d) {
@@ -164,20 +164,33 @@ function btn(text, icon, cls, onclick, extra = {}) {
   return h('button', { type: 'button', class: 'btn ' + (cls || ''), onclick, ...extra }, icon ? ic(icon, 20, 2) : null, text);
 }
 const closeBtn = (fn) => h('button', { type: 'button', class: 'ico', 'aria-label': 'Đóng', onclick: fn }, ic('x', 22, 2));
-const moOv = (ov, sel) => { S.zaloLoi = ''; S.opener = document.activeElement && document.activeElement.id || null; S.ov = ov; if (sel !== undefined) S.sel = sel; S.copied = false; S.exportErr = ''; S.focusOv = true; render(); };
+const moOv = (ov, sel) => { S.opener = document.activeElement && document.activeElement.id || null; S.ov = ov; if (sel !== undefined) S.sel = sel; S.copied = false; S.exportErr = ''; S.focusOv = true; render(); };
 const dongOv = () => { S.ov = 'none'; render(); };
 
+// Đầu màn đăng nhập / đổi mật khẩu: logo Vinmec + tên hệ thống, căn giữa phía trên thẻ
+function dauDangNhap() {
+  return h('header', { class: 'dn-dau' }, logo(72), h('h1', {}, 'Quản lý đăng ký khám sức khỏe'));
+}
+function quenMatKhau() {
+  const so = S.info.ho_tro.dien_thoai;
+  return h('p', { class: 'quen-mk' }, 'Quên mật khẩu? Gọi ', h('a', { href: 'tel:' + so.replace(/[^\d+]/g, '') }, so));
+}
+
+// Mật khẩu vừa đăng nhập (chỉ giữ trong bộ nhớ đến khi đổi xong) để không bắt nhập lại mật khẩu hiện tại
+let mkVuaDangNhap = null;
+
 function loginView() {
-  const li = (t) => h('li', {}, ic('check', 22, 2.4), t);
   const submit = async (ev) => {
     ev.preventDefault();
     const ten = document.getElementById('tendn').value.trim(), mk = document.getElementById('matkhau').value;
     S.tendn = ten;
-    if (!ten) { S.loginErr = 'Vui lòng nhập tên đăng nhập.'; render(); document.getElementById('tendn').focus(); return; }   // mật khẩu có thể trống (tài khoản thử nghiệm)
+    if (!ten) { S.loginErr = 'Vui lòng nhập tên đăng nhập.'; render(); document.getElementById('tendn').focus(); return; }   // mật khẩu có thể trống: tài khoản cũ đặt mật khẩu rỗng vào được nhưng phải đổi ngay
     S.busy = true; S.loginErr = ''; render();
     try {
       const r = await api('dang-nhap', { body: { ten_dang_nhap: ten, mat_khau: mk } });
-      Object.assign(S, { busy: false, view: 'main', expired: false, loginErr: '', vaiTro: r.vai_tro, tk: r.tai_khoan });
+      Object.assign(S, { busy: false, expired: false, loginErr: '', vaiTro: r.vai_tro, tk: r.tai_khoan });
+      if (r.phai_doi_mat_khau) { mkVuaDangNhap = mk; moDoiMatKhau(); return; }
+      S.view = 'main';
       await taiTrang();
     } catch (e) {
       S.busy = false; S.loginErr = e.status ? e.message : 'Không kết nối được hệ thống. Vui lòng kiểm tra mạng rồi thử lại.';
@@ -186,14 +199,10 @@ function loginView() {
     }
   };
   return h('div', { class: 'login' },
-    h('section', { class: 'intro', 'aria-label': 'Giới thiệu' },
-      h('div', { class: 'logo-chip' }, logo(84)),
-      h('div', {}, h('h1', {}, 'Quản lý đăng ký khám sức khỏe'), h('p', { class: 'sub' }, 'Dành cho bệnh viện và người quản lý của công ty khách hàng.'),
-        h('ul', {}, li('Xem danh sách nhân viên đã gửi khai báo'), li('Xuất Excel để đối chiếu với danh sách công ty'), li('Gửi đường dẫn khai báo cho người chưa đăng ký'))),
-      h('p', { class: 'priv' }, ic('lock', 20, 2), 'Thông tin sức khỏe của người lao động không hiển thị cho công ty.')),
+    dauDangNhap(),
     h('div', { class: 'formside' },
       h('form', { class: 'card', onsubmit: submit, novalidate: true },
-        h('div', {}, h('h2', {}, 'Đăng nhập'), h('p', { class: 'lead' }, 'Dùng tài khoản bệnh viện đã cấp.')),
+        h('h2', {}, 'Đăng nhập'),
         S.loginErr ? h('div', { class: 'msg err', role: 'alert' }, ic('alert', 20, 2), h('span', {}, S.loginErr)) : null,
         h('div', { class: 'fld' }, h('label', { for: 'tendn' }, 'Tên đăng nhập'),
           h('input', { id: 'tendn', class: 'in', type: 'text', autocomplete: 'username', value: S.tendn, autocapitalize: 'none', spellcheck: 'false', 'aria-invalid': S.loginErr ? 'true' : null })),
@@ -201,7 +210,51 @@ function loginView() {
           h('div', { class: 'pw' },
             h('input', { id: 'matkhau', class: 'in', type: S.pw ? 'text' : 'password', autocomplete: 'current-password', 'aria-invalid': S.loginErr ? 'true' : null }),
             h('button', { type: 'button', class: 'ico', id: 'b-pw', 'aria-label': S.pw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu', onclick: () => { S.tendn = document.getElementById('tendn').value; const mk = document.getElementById('matkhau').value; S.pw = !S.pw; render(); const m = document.getElementById('matkhau'); m.value = mk; } }, ic(S.pw ? 'eyeoff' : 'eye', 22, 2)))),
-        h('button', { type: 'submit', class: 'btn', style: 'width:100%', disabled: S.busy }, S.busy ? 'Đang đăng nhập…' : 'Đăng nhập'))));
+        h('button', { type: 'submit', class: 'btn', style: 'width:100%', disabled: S.busy }, S.busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
+        quenMatKhau())));
+}
+
+// ---- bắt đổi mật khẩu: tài khoản đang dùng mật khẩu rỗng hoặc quá yếu
+function moDoiMatKhau() { Object.assign(S, { view: 'doi_mk', busy: false, dmk: { loi: '', o: '', hien: false } }); render(); }
+
+function doiMatKhauView() {
+  const canCu = mkVuaDangNhap === null;             // tải lại trang giữa chừng: phải nhập mật khẩu hiện tại
+  const d = S.dmk || { loi: '', o: '', hien: false };
+  const val = (id) => (document.getElementById(id) || {}).value || '';
+  const baoLoi = (loi, o) => { d.loi = loi; d.o = o; S.busy = false; render(); const el = document.getElementById(o === 'cu' ? 'mk-cu' : o === 'lai' ? 'mk-lai' : 'mk-moi'); if (el) el.focus(); };
+  const submit = async (ev) => {
+    ev.preventDefault();
+    const cu = canCu ? val('mk-cu') : mkVuaDangNhap, moi = val('mk-moi'), lai = val('mk-lai');
+    if (moi.length < 10) return baoLoi('Mật khẩu mới tối thiểu 10 ký tự.', 'moi');
+    if (moi !== lai) return baoLoi('Hai lần nhập mật khẩu mới không giống nhau.', 'lai');
+    S.busy = true; d.loi = ''; d.o = ''; render();
+    try {
+      const r = await api('doi-mat-khau', { body: { mat_khau_cu: cu, mat_khau_moi: moi } });
+      mkVuaDangNhap = null;
+      Object.assign(S, { busy: false, view: 'main', expired: false, vaiTro: r.vai_tro, tk: r.tai_khoan, dmk: null });
+      await taiTrang();
+    } catch (e) {
+      if (e.status === 401) { mkVuaDangNhap = null; return toLogin('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'); }
+      baoLoi(e.status ? e.message : 'Không kết nối được hệ thống. Vui lòng kiểm tra mạng rồi thử lại.', e.data && e.data.o === 'cu' ? 'cu' : 'moi');
+    }
+  };
+  const o = (id, nhan, ac, ma, goiY) => h('div', { class: 'fld' }, h('label', { for: id }, nhan),
+    h('input', { id, class: 'in', type: d.hien ? 'text' : 'password', autocomplete: ac, 'aria-invalid': d.o === ma ? 'true' : null, 'aria-describedby': goiY ? id + '-gy' : null }),
+    goiY ? h('p', { id: id + '-gy', class: 'goi-y-mk' }, goiY) : null);
+  const giuGiaTri = () => { const v = ['mk-cu', 'mk-moi', 'mk-lai'].map(val); d.hien = !d.hien; render(); ['mk-cu', 'mk-moi', 'mk-lai'].forEach((id, i) => { const el = document.getElementById(id); if (el) el.value = v[i]; }); };
+  return h('div', { class: 'login' },
+    dauDangNhap(),
+    h('div', { class: 'formside' },
+      h('form', { class: 'card', onsubmit: submit, novalidate: true },
+        h('div', {}, h('h2', {}, 'Đổi mật khẩu'),
+          h('p', { class: 'lead' }, `Tài khoản ${S.tk} đang dùng mật khẩu không an toàn. Vui lòng đặt mật khẩu mới trước khi tiếp tục.`)),
+        d.loi ? h('div', { class: 'msg err', role: 'alert' }, ic('alert', 20, 2), h('span', {}, d.loi)) : null,
+        canCu ? o('mk-cu', 'Mật khẩu hiện tại', 'current-password', 'cu') : null,
+        o('mk-moi', 'Mật khẩu mới', 'new-password', 'moi', 'Ít nhất 10 ký tự, không chứa tên đăng nhập.'),
+        o('mk-lai', 'Nhập lại mật khẩu mới', 'new-password', 'lai'),
+        h('label', { class: 'hien-mk' }, h('input', { type: 'checkbox', id: 'mk-hien', checked: d.hien, onchange: giuGiaTri }), 'Hiện mật khẩu'),
+        h('button', { type: 'submit', class: 'btn', style: 'width:100%', disabled: S.busy }, S.busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'),
+        h('button', { type: 'button', class: 'btn sec', style: 'width:100%', onclick: () => { mkVuaDangNhap = null; dangXuat(); } }, 'Đăng xuất'))));
 }
 
 function trangSo(cur, total) {
@@ -251,20 +304,80 @@ function locCongTy(rows) {
     && (S.nhom === 'chua' ? !r.reg : S.nhom === 'da' ? !!r.reg : S.nhom === 'cho' ? !!r.reg && r.reg.xac_nhan === 'cho' : true));
 }
 const fmtLuc = (iso) => `${fmtTime(iso)} ${fmtDate(iso)}`;
-const oZalo = (r) => (!r.p ? '—' : !r.p.zalo ? h('span', { class: 'goi-cho' }, 'Chưa gửi')
-  : r.p.zalo.trang_thai === 'da_gui' ? h('span', { class: 'zalo-ok', title: 'Đã gửi lúc ' + fmtLuc(r.p.zalo.luc) }, 'Đã gửi ', h('small', {}, fmtLuc(r.p.zalo.luc)))
-    : h('span', { class: 'zalo-loi', title: r.p.zalo.loi }, 'Lỗi gửi'));
+// Cột Zalo: trạng thái gửi; người chưa đăng ký có nút gửi lại (gửi lỗi, hoặc nhắc lại người chưa khai)
+function oZalo(r) {
+  if (!r.p) return '—';
+  const z = r.p.zalo;
+  const tt = !z ? h('span', { class: 'goi-cho' }, 'Chưa gửi')
+    : z.trang_thai === 'da_gui' ? h('span', { class: 'zalo-ok', title: 'Đã gửi lúc ' + fmtLuc(z.luc) }, 'Đã gửi ', h('small', {}, fmtLuc(z.luc)))
+      : h('span', { class: 'zalo-loi', title: z.loi }, 'Lỗi gửi');
+  if (r.reg) return tt;
+  const nhan = !z ? 'Gửi' : z.trang_thai === 'da_gui' ? 'Nhắc lại' : 'Gửi lại';
+  const dangGui = S.zaloBusy === r.p.id;
+  return h('span', { class: 'zalo-o' }, tt, h('button', { type: 'button', class: 'zalo-gui', id: 'zl-gui-' + r.p.id, disabled: !!S.zaloBusy,
+    'aria-label': `${nhan} mã khám qua Zalo cho ${r.ho_ten}`, onclick: () => guiZalo(r.p.id, r.ho_ten) }, ic('send', 14, 2), dangGui ? 'Đang gửi…' : nhan));
+}
+
+// Lọc theo ngày gửi. Ô ngày của trình duyệt đổi giá trị ngay khi gõ từng phần (gõ chữ số "2" đầu của năm đã thành năm 0002),
+// mà vẽ lại trang thì ô ngày bị thay mới và con trỏ nhảy về phần "ngày". Nên chỉ áp dụng khi ngày đầy đủ, hợp lệ và
+// đã ngừng gõ 0,7 giây (hoặc bấm Enter); không vẽ lại trong lúc đang gõ.
+const ngayLocHopLe = (v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '2000-01-01' && v <= '2100-12-31');
+let henLocNgay = null, locDangCho = null, locDangChoO = null;
+function chotLocNgay() { clearTimeout(henLocNgay); const f = locDangCho; locDangCho = null; locDangChoO = null; if (f) f(); }
+function huyLocNgay() { clearTimeout(henLocNgay); locDangCho = null; locDangChoO = null; }
+function locNgay(k, el, ngay = false) {
+  const v = el.value, goDo = !v && el.validity.badInput;   // gõ dở (chưa đủ ngày/tháng/năm): giá trị rỗng nhưng không phải là xóa
+  if (locDangCho && locDangChoO !== k) chotLocNgay();      // ô kia còn chờ áp dụng: áp dụng trước, không bỏ mất
+  clearTimeout(henLocNgay);
+  locDangChoO = k;
+  locDangCho = () => { if (!goDo && ngayLocHopLe(v) && S[k] !== v) { S[k] = v; S.page = 1; render(); } };
+  if (ngay) chotLocNgay(); else henLocNgay = setTimeout(chotLocNgay, 700);
+}
+// ô bấm Tab được tới (trong trang) ngay trước / sau ô `tu`
+function oKeTiep(tu, lui) {
+  const ds = [...document.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null);
+  const i = ds.indexOf(tu);
+  return i < 0 ? null : ds[i + (lui ? -1 : 1)] || null;
+}
+// Bấm vào đâu trong ô (trừ biểu tượng lịch) cũng bắt đầu gõ từ phần "ngày"; Tab / Shift+Tab sang ô kế tiếp (không đi qua tháng, năm);
+// Esc hoặc Delete xóa cả ô (bỏ lọc theo ô đó).
+function oNgay(id, k, min, max, sai) {
+  return h('input', { id, class: 'in', type: 'date', min: min || null, max: max || null, value: S[k], 'aria-invalid': sai ? 'true' : null,
+    'aria-describedby': sai ? 'loi-ngay' : null, title: 'Gõ ngày, tháng, năm. Esc hoặc Delete để xóa ngày.',
+    oninput: (e) => locNgay(k, e.target),
+    onmousedown: (e) => {
+      if (e.button !== 0 || e.clientX > e.target.getBoundingClientRect().right - 36) return;   // biểu tượng lịch: để trình duyệt mở lịch
+      e.preventDefault();
+      chotLocNgay();                                   // ô kia còn lọc chờ áp dụng thì áp dụng luôn (trang có thể được vẽ lại)
+      const o = document.getElementById(id);
+      if (!o) return;
+      if (document.activeElement === o) o.blur();
+      o.focus();                                       // đưa con trỏ về phần đầu tiên của ô: "ngày"
+    },
+    onkeydown: (e) => {
+      const el = e.target;
+      if (e.key === 'Enter') { e.preventDefault(); locNgay(k, el, true); }
+      else if (e.key === 'Escape' || e.key === 'Delete') { e.preventDefault(); el.value = ''; locNgay(k, el, true); }
+      else if (e.key === 'Backspace') setTimeout(() => { if (el.isConnected && !el.value && !el.validity.badInput) locNgay(k, el); }, 0);   // xóa nốt phần cuối: trình duyệt không báo "input" (giá trị vẫn rỗng)
+      else if (e.key === 'Tab' && !e.altKey && !e.ctrlKey) {
+        e.preventDefault();
+        locNgay(k, el, true);
+        const o = document.getElementById(id), t = o && oKeTiep(o, e.shiftKey);
+        if (t) t.focus();
+      }
+    } });
+}
 
 function mainView() {
   const all = S.state === 'error' ? [] : dongCongTy();
   const list = S.state === 'ok' ? sapXep(locCongTy(all)) : [];
   const n = list.length;
-  const hasFilter = !!(S.q.trim() || S.from || S.to || S.nhom !== 'tat_ca');
   const stErr = S.state === 'error', stLoad = S.state === 'loading';
   const stEmpty = S.state === 'ok' && all.length === 0, stNoRes = S.state === 'ok' && all.length > 0 && n === 0;
   const regs = S.rows;
   const minD = regs.map((r) => r.thoi_gian_gui.slice(0, 10)).sort()[0] || '';
-  const boLoc = () => { S.q = ''; S.from = ''; S.to = ''; S.nhom = 'tat_ca'; render(); };
+  const boLoc = () => { huyLocNgay(); S.q = ''; S.from = ''; S.to = ''; S.nhom = 'tat_ca'; render(); };
+  const ngayNguoc = !!(S.from && S.to && S.from > S.to);
   const xuatTat = stErr || stLoad || n === 0;
   const soDk = all.filter((r) => r.reg).length, soChuaDk = all.length - soDk;
   const soXn = regs.filter((r) => r.xac_nhan === 'xac_nhan').length, soLoai = regs.filter((r) => r.xac_nhan === 'loai').length, soCho = regs.length - soXn - soLoai;
@@ -278,13 +391,13 @@ function mainView() {
           oninput: (e) => { S.q = e.target.value; render(); } }))),
     h('fieldset', { class: 'dates' }, h('legend', {}, 'Ngày gửi'),
       h('div', { class: 'row' }, h('label', { for: 'tungay' }, 'Từ'),
-        h('input', { id: 'tungay', class: 'in', type: 'date', min: minD || null, max: todayISO(), value: S.from, onchange: (e) => { S.from = e.target.value; render(); } }),
+        oNgay('tungay', 'from', minD, S.to || todayISO(), ngayNguoc),
         h('label', { for: 'denngay' }, 'đến'),
-        h('input', { id: 'denngay', class: 'in', type: 'date', min: minD || null, max: todayISO(), value: S.to, onchange: (e) => { S.to = e.target.value; render(); } }))),
-    hasFilter ? h('button', { type: 'button', class: 'txt', onclick: boLoc }, 'Xóa bộ lọc') : null,
+        oNgay('denngay', 'to', S.from || minD, todayISO(), ngayNguoc)),
+      ngayNguoc ? h('p', { id: 'loi-ngay', class: 'loi-ngay', role: 'alert' }, 'Ngày “Từ” đang sau ngày “đến”.') : null),
+    (S.q.trim() || S.nhom !== 'tat_ca') ? h('button', { type: 'button', class: 'txt', onclick: boLoc }, 'Xóa bộ lọc') : null,   // lọc theo ngày thì xóa ngay trong ô ngày (Esc / Delete)
     h('div', { class: 'acts' },
       btn('Thêm danh sách', 'plus', 'sec', moThem, { id: 'b-them', disabled: stErr || stLoad }),
-      btn('Gửi Zalo', 'send', 'sec', () => moOv('zalo'), { id: 'b-zalo', disabled: stErr || stLoad || !(S.ds || []).length }),
       S.batBuocMa ? null : btn('Gửi đường dẫn khai báo', 'link', 'sec', () => moOv('link'), { id: 'b-link' }),
       btn('Xuất Excel', 'download', 'sec', () => moOv('export'), { id: 'b-export', disabled: xuatTat, 'aria-describedby': xuatTat ? 'xuat-ly-do' : null }),
       btn(soCho ? `Xác nhận danh sách (${soCho} chờ)` : 'Xác nhận danh sách', 'check', '', moXacNhan, { id: 'b-xac-nhan', disabled: stErr || stLoad || !regs.length })));
@@ -378,7 +491,7 @@ function moThem() {
   let rows = null;
   try { rows = JSON.parse(localStorage.getItem(khoaNhapDs()) || 'null'); } catch { rows = null; }
   if (!Array.isArray(rows) || !rows.length) rows = Array.from({ length: 10 }, dongTrong);
-  S.them = { rows, busy: false, loi: '', kq: null, srv: {} };
+  S.them = { rows, busy: false, loi: '', kq: null, srv: {}, guiZalo: true };
   moOv('them');
 }
 function luuNhap() { try { localStorage.setItem(khoaNhapDs(), JSON.stringify(S.them.rows)); } catch { /* bỏ qua */ } }
@@ -413,10 +526,13 @@ async function luuDanhSach() {
   x.busy = true; x.loi = ''; render();
   try {
     const nguoi = day.map(({ r }) => ({ ho_ten: r.ho_ten.trim(), ngay_sinh: ngayIso(r.ngay_sinh), gioi_tinh: gioiTinh(r.gioi_tinh), sdt: soDt(r.sdt) }));
-    const kq = await api('danh-sach-kham', { body: { nguoi } });
+    const kq = await api('danh-sach-kham', { body: { nguoi, gui_zalo: x.guiZalo } });
     try { localStorage.removeItem(khoaNhapDs()); } catch { /* bỏ qua */ }
     S.ov = 'none'; S.them = null;
-    S.toast = { text: `Đã thêm ${kq.them} người vào danh sách khám, mỗi người một mã khám.` + (kq.trung.length ? ` ${kq.trung.length} người đã có trong danh sách (bỏ qua): ${kq.trung.map((t) => t.ho_ten).slice(0, 5).join(', ')}${kq.trung.length > 5 ? '…' : ''}.` : '') };
+    const zl = kq.zalo || [], zlLoi = zl.filter((k) => k.trang_thai !== 'da_gui').length;
+    S.toast = { text: `Đã thêm ${kq.them} người vào danh sách khám, mỗi người một mã khám.`
+      + (zl.length ? ` Đã gửi mã khám qua Zalo cho ${zl.length - zlLoi} người` + (zlLoi ? `; ${zlLoi} người gửi lỗi (xem cột Zalo, bấm “Gửi lại”).` : '.') : '')
+      + (kq.trung.length ? ` ${kq.trung.length} người đã có trong danh sách (bỏ qua): ${kq.trung.map((t) => t.ho_ten).slice(0, 5).join(', ')}${kq.trung.length > 5 ? '…' : ''}.` : '') };
     await taiDanhSach();
   } catch (e) {
     if (e.status === 401) return xuLy401(e);
@@ -425,19 +541,24 @@ async function luuDanhSach() {
     render();
   }
 }
-async function guiZalo(ids) {
-  S.zaloBusy = true; S.focusOv = false; render();
+// Gửi (lại) mã khám qua Zalo cho một người từ cột Zalo; lần gửi đầu nằm trong "Thêm danh sách".
+// Kết quả hiện ngay ở cột Zalo (Đã gửi + giờ mới / Lỗi gửi, rê chuột xem lý do).
+async function guiZalo(id, ten) {
+  if (S.zaloBusy) return;
+  S.zaloBusy = id; render();
   try {
-    const kq = (await api('zalo/gui', { body: { ids } })).ket_qua;
+    const kq = (await api('zalo/gui', { body: { ids: [id] } })).ket_qua;
     const loi = kq.filter((k) => k.trang_thai !== 'da_gui');
-    S.ov = 'none';
-    S.toast = { text: `Đã gửi mã khám qua Zalo cho ${kq.length - loi.length} người` + (loi.length ? `; ${loi.length} người gửi lỗi (xem cột Zalo).` : '.') + ' (Mô phỏng: xem tin đã gửi ở trang /zalo trên máy chạy hệ thống.)' };
+    S.toast = { text: loi.length ? `Gửi Zalo cho ${ten} không thành công: ${loi[0].loi || 'lỗi gửi'}.` : `Đã gửi mã khám qua Zalo cho ${ten}.` };
+    S.zaloBusy = false;
     await taiDanhSach();
+    return;
   } catch (e) {
-    if (e.status === 401) { S.zaloBusy = false; return xuLy401(e); }
-    S.zaloLoi = e.status ? e.message : 'Không kết nối được hệ thống.';
+    S.zaloBusy = false;
+    if (e.status === 401) return xuLy401(e);
+    S.toast = { text: `Chưa gửi được Zalo cho ${ten}: ${e.status ? e.message : 'không kết nối được hệ thống'}.` };
   }
-  S.zaloBusy = false; render();
+  render();
 }
 
 // ---- lớp phủ
@@ -542,31 +663,17 @@ function overlay() {
           h('thead', {}, h('tr', {}, h('th', { class: 'n', scope: 'col' }, '#'), COT_DS.map(([, t]) => h('th', { scope: 'col' }, t, ' *')))),
           h('tbody', {}, x.rows.map((r, i) => h('tr', {}, h('td', { class: 'n' }, i + 1), COT_DS.map(([k], j) => o(r, i, k, j))))))),
         x.loi ? h('div', { class: 'note alert', role: 'alert' }, ic('alert', 20, 2), h('p', {}, h('strong', {}, 'Chưa lưu được: '), x.loi)) : null),
-      h('div', { class: 'ft' }, btn('Hủy', null, 'sec', () => { try { localStorage.removeItem(khoaNhapDs()); } catch { /* bỏ qua */ } dongOv(); }, { id: 'b-cancel' }),   // Hủy: bỏ bản nháp
-        btn(x.busy ? 'Đang lưu…' : 'Lưu và cấp mã khám', 'check', '', luuDanhSach, { id: 'ds-luu', disabled: x.busy }))]);
+      h('div', { class: 'ft ft-zalo' },
+        h('div', { class: 'chon-zalo' },
+          h('label', {}, h('input', { type: 'checkbox', id: 'ds-zalo', checked: x.guiZalo, disabled: x.busy,
+            onchange: (ev) => { x.guiZalo = ev.target.checked; S.focusOv = false; render(); } }), 'Gửi mã khám qua Zalo ngay sau khi lưu'),
+          h('p', { id: 'ds-zalo-gy' }, 'Mỗi người nhận tin mời kèm mã khám và đường dẫn khai báo riêng. Người đã có trong danh sách không được gửi lại. ',
+            h('em', {}, 'Mô phỏng: chưa kết nối Zalo OA; xem tin ở trang /zalo trên máy chạy hệ thống, số bắt đầu bằng 0900 giả lập gửi lỗi.'))),
+        h('div', { class: 'ft-nut' },
+          btn('Hủy', null, 'sec', () => { try { localStorage.removeItem(khoaNhapDs()); } catch { /* bỏ qua */ } dongOv(); }, { id: 'b-cancel' }),   // Hủy: bỏ bản nháp
+          btn(x.busy ? 'Đang lưu…' : x.guiZalo ? 'Lưu, cấp mã khám và gửi Zalo' : 'Lưu và cấp mã khám', x.guiZalo ? 'send' : 'check', '', luuDanhSach,
+            { id: 'ds-luu', disabled: x.busy, 'aria-describedby': 'ds-zalo-gy' })))]);
     d.firstChild.setAttribute('aria-labelledby', 'ds-title');
-    return d;
-  }
-  if (S.ov === 'zalo') {
-    const ds = S.ds || [], theoMa = new Set(S.rows.map((r) => r.id));
-    const nhom = { chua_gui: ['Người chưa được gửi', ds.filter((p) => !p.zalo || p.zalo.trang_thai !== 'da_gui')],
-      chua_dk: ['Người chưa đăng ký (nhắc lại)', ds.filter((p) => !(p.ma_dk && theoMa.has(p.ma_dk)))], tat_ca: ['Tất cả trong danh sách', ds] };
-    const chon = nhom[S.zaloNhom] ? S.zaloNhom : 'chua_gui', ds2 = nhom[chon][1], mau = ds2[0] || ds[0];
-    const d = wrap('', false, [hd('zl-title', 'Gửi mã khám qua Zalo'),
-      h('div', { class: 'bd' },
-        h('fieldset', { class: 'noi' }, h('legend', {}, 'Gửi cho'),
-          Object.entries(nhom).map(([k, [t, l]]) => h('label', { class: 'rad' + (chon === k ? ' on' : '') },
-            h('input', { type: 'radio', name: 'zl', id: 'zl-' + k, checked: chon === k, onchange: () => { S.zaloNhom = k; S.focusOv = false; render(); } }),
-            h('span', {}, h('b', {}, `${t}: ${l.length} người`))))),
-        mau ? h('div', {}, h('h3', {}, 'Nội dung tin (mẫu)'), h('div', { class: 'tin-mau' },
-          h('b', {}, 'Bệnh viện Vinmec · Mời khai báo khám sức khỏe'),
-          h('p', {}, `Kính gửi Ông/Bà ${mau.ho_ten}, ${S.cty.ten} mời Ông/Bà khai báo thông tin trước buổi khám. Mã khám: ${mau.ma}.`),
-          h('span', {}, '[Khai báo ngay] → đường dẫn riêng của từng người'))) : null,
-        h('div', { class: 'note warn', role: 'note' }, ic('info', 20, 2), h('p', {}, h('strong', {}, 'Mô phỏng: '), 'chưa kết nối Zalo OA. Tin được lưu vào hộp thư giả lập (trang /zalo trên máy chạy hệ thống) để xem kết quả. Số bắt đầu bằng 0900 được giả lập là chưa dùng Zalo.')),
-        S.zaloLoi ? h('div', { class: 'note alert', role: 'alert' }, ic('alert', 20, 2), h('p', {}, S.zaloLoi)) : null),
-      h('div', { class: 'ft' }, btn('Hủy', null, 'sec', dongOv, { id: 'b-cancel' }),
-        btn(S.zaloBusy ? 'Đang gửi…' : `Gửi ${ds2.length} tin`, 'send', '', () => guiZalo(ds2.map((p) => p.id)), { id: 'zl-gui', disabled: S.zaloBusy || !ds2.length }))]);
-    d.firstChild.setAttribute('aria-labelledby', 'zl-title');
     return d;
   }
   if (S.ov === 'xacnhan' && S.xn) {
@@ -686,7 +793,7 @@ function render() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart, se = a && a.selectionEnd, y = window.scrollY;
   const root = document.getElementById('app');
   const bv = S.vaiTro === 'benh_vien';
-  const nodes = S.view === 'login' ? [loginView()] : S.view === 'main' ? (bv ? bvView() : mainView()) : [h('p', { class: 'loading', role: 'status' }, 'Đang mở…')];
+  const nodes = S.view === 'login' ? [loginView()] : S.view === 'doi_mk' ? [doiMatKhauView()] : S.view === 'main' ? (bv ? bvView() : mainView()) : [h('p', { class: 'loading', role: 'status' }, 'Đang mở…')];
   const ov = S.view === 'main' ? (bv && !S.expired ? bvOverlay() : overlay()) : null;
   root.replaceChildren(...nodes, ...(ov ? [ov] : []));
   document.body.style.overflow = ov ? 'hidden' : '';
@@ -726,6 +833,7 @@ async function boot() {
   try {
     const t = await api('toi');
     Object.assign(S, { view: 'main', vaiTro: t.vai_tro, tk: t.tai_khoan, idleSec: t.het_phien_giay || 900 });
+    if (t.phai_doi_mat_khau) return moDoiMatKhau();
     await taiTrang();
   } catch (e) {
     S.view = 'login';

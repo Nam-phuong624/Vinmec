@@ -86,6 +86,7 @@ const S = {
   fromReview: false, ref: null, sending: false, netErr: null, srvErr: null, expand: false,
   saveOk: true, resume: null,
   moi: null, moiKhoa: '', maErr: '', maBusy: false,   // mã khám do công ty gửi (thông tin điền sẵn) + khóa đã dùng (chuỗi đường dẫn / mã)
+  dieuChinh: false, taiBanCu: false,                   // đang điều chỉnh bản đã gửi (form điền lại toàn bộ) / đang tải bản đó
 };
 // Bản nháp riêng cho từng mã khám (thiết bị dùng chung)
 const khoaNhap = () => (S.moi ? KEY + ':' + S.moi.ma : KEY);
@@ -141,6 +142,49 @@ function ageOf(iso) {
 }
 const vnDate = (iso) => iso.split('-').reverse().join('/');
 const anyFilled = (t) => !!(t.d || t.m || t.y);
+const soNgayThang = (M, Y) => new Date(Y, M, 0).getDate();
+const namNay = () => new Date().getFullYear();
+
+// Lỗi cụ thể của một ngày (ten: 'Ngày sinh' / 'Ngày cấp'; sinh: ngày sinh ISO để so với ngày cấp). Đúng thì trả null.
+function loiNgay(t, ten, sinh) {
+  const { d, m, y } = t;
+  if (!anyFilled(t)) return `Nhập ${ten.toLowerCase()}`;
+  if (!d) return 'Chưa nhập ngày';
+  if (!m) return 'Chưa nhập tháng';
+  if (!y) return 'Chưa nhập năm';
+  const D = +d, M = +m, Y = +y;
+  if (D < 1 || D > 31) return 'Ngày chỉ từ 1 đến 31';
+  if (M < 1 || M > 12) return 'Tháng chỉ từ 1 đến 12';
+  if (y.length !== 4) return 'Năm gồm 4 chữ số, ví dụ 1975';
+  if (Y < 1900) return `Năm chỉ từ 1900 đến ${namNay()}`;
+  const n = soNgayThang(M, Y);
+  if (D > n) return M === 2 ? (D === 29 ? `Năm ${Y} không phải năm nhuận, tháng 2 chỉ có 28 ngày` : `Tháng 2 năm ${Y} chỉ có ${n} ngày`) : `Tháng ${M} chỉ có ${n} ngày`;
+  const iso = isoOf(t);
+  if (!iso) return `${ten} chưa đúng. Ví dụ: 12 – 05 – 1975`;
+  if (iso > todayISO()) return `${ten} không được sau hôm nay`;
+  if (sinh && iso < sinh) return `${ten} không được trước ngày sinh (${vnDate(sinh)})`;
+  return null;
+}
+
+// Lỗi thấy được ngay trong lúc gõ: chỉ xét những phần đã gõ xong (ngày "1" còn có thể thành 10–19, tháng "1" thành 10–12)
+function loiNgayDangGo(t, ten, sinh) {
+  const { d, m, y } = t;
+  const xongD = d.length === 2 || +d >= 4, xongM = m.length === 2 || +m >= 2;
+  if (d && xongD && m && xongM && y.length === 4) return loiNgay(t, ten, sinh);
+  if (y.length === 4 && +y > namNay()) return `${ten} không được sau hôm nay`;
+  if (d && xongD && m && xongM && +d > soNgayThang(+m, 2000)) return +m === 2 ? 'Tháng 2 chỉ có 28 hoặc 29 ngày' : `Tháng ${+m} chỉ có ${soNgayThang(+m, 2000)} ngày`;
+  return null;
+}
+
+// Chặn ngay khi gõ những số không thể có. Trả câu báo lỗi nếu phải chặn.
+function chanNgay(key, v) {
+  if (!v) return null;
+  if (key === 'd' && (v === '00' || +v > 31)) return 'Ngày chỉ từ 1 đến 31';
+  if (key === 'm' && (v === '00' || +v > 12)) return 'Tháng chỉ từ 1 đến 12';
+  // năm: còn ít nhất một năm từ 1900 đến năm nay bắt đầu bằng các số đã gõ (gõ "18", "3", "21"… là chặn)
+  if (key === 'y' && (+v.padEnd(4, '9') < 1900 || +v.padEnd(4, '0') > namNay())) return `Năm chỉ từ 1900 đến ${namNay()}`;
+  return null;
+}
 
 // ============================================================ kiểm tra từng màn
 function validate(screen) {
@@ -153,18 +197,16 @@ function validate(screen) {
   if (screen === 'ca_nhan') {
     if (d.ho_ten.trim().length < 2) e.ho_ten = 'Nhập họ và tên';
     if (!d.gioi_tinh) e.gioi_tinh = 'Chọn Nam hoặc Nữ';
-    const iso = isoOf(d.ns);
-    if (!anyFilled(d.ns)) e.ngay_sinh = 'Nhập ngày sinh';
-    else if (!iso || iso > todayISO()) e.ngay_sinh = 'Ngày sinh chưa đúng. Ví dụ: 12 – 05 – 1975';
+    const loiNs = loiNgay(d.ns, 'Ngày sinh');
+    if (loiNs) e.ngay_sinh = loiNs;
     if (!d.sdt) e.sdt = 'Nhập số điện thoại';
     else if (!/^0\d{9,10}$/.test(d.sdt)) e.sdt = 'Số điện thoại chưa đúng: gồm 10 chữ số, bắt đầu bằng số 0';
     if (!d.cong_ty) e.cong_ty = 'Chọn công ty';
   }
   if (screen === 'giay_to') {
     if (!/^\d{12}$/.test(d.cccd)) e.cccd = d.cccd ? `Số CCCD gồm 12 chữ số (đã nhập ${d.cccd.length} số)` : 'Nhập số CCCD gồm 12 chữ số';
-    const iso = isoOf(d.nc), sinh = isoOf(d.ns);
-    if (!anyFilled(d.nc)) e.ngay_cap = 'Nhập ngày cấp';
-    else if (!iso || iso > todayISO() || (sinh && iso < sinh)) e.ngay_cap = 'Ngày cấp chưa đúng. Ví dụ: 15 – 08 – 2021';
+    const loiNc = loiNgay(d.nc, 'Ngày cấp', isoOf(d.ns));
+    if (loiNc) e.ngay_cap = loiNc;
     if (!d.noi_cap) e.noi_cap = 'Chọn nơi cấp CCCD';
     addr(d.tt, 'thuong_tru');
   }
@@ -296,9 +338,12 @@ function textIn(path, o = {}) {
     let v = o.ta ? el.value.replace(/[\r\n]+/g, ' ') : el.value;
     if (o.digits) v = v.replace(/\D/g, '');
     if (o.caps) v = v.toUpperCase();
-    if (v !== el.value) { const p = el.selectionStart; el.value = v; try { el.setSelectionRange(p, p); } catch { /* bỏ qua */ } }
+    const biChan = o.chan ? o.chan(v) : null;            // số không thể có: giữ giá trị cũ
+    if (biChan) v = get(path);
+    if (v !== el.value) { const p = Math.min(el.selectionStart, v.length); el.value = v; try { el.setSelectionRange(p, p); } catch { /* bỏ qua */ } }
     set(path, v);
-    clearErr(o.e);
+    if (o.onLoi) o.onLoi(biChan);                        // ô tự lo báo lỗi (ô ngày tháng năm)
+    else clearErr(o.e);
     if (o.onInput) o.onInput(v);
     if (o.max && v.length >= o.max && o.next) {
       const n = document.querySelector(`[data-k="${o.next}"]`);
@@ -308,9 +353,27 @@ function textIn(path, o = {}) {
   return el;
 }
 
+// Hiện / cập nhật / xóa lỗi của một nhóm ô ngày ngay trong lúc gõ, không vẽ lại trang (giữ con trỏ)
+function datLoiNgay(e, msg) {
+  const fs = document.querySelector(`[data-trio="${e}"]`);
+  if (!fs) return;
+  if (!msg) { clearErr(e); return; }
+  S.errs[e] = msg;
+  fs.querySelectorAll('[data-e]').forEach((n) => n.setAttribute('aria-invalid', 'true'));
+  const cu = fs.querySelector(`[data-err="${e}"]`);
+  if (cu && cu.textContent === msg) return;
+  const moi = errNode(e);
+  if (cu) cu.replaceWith(moi); else fs.append(moi);
+}
+
+// Ngày / Tháng / Năm: chặn số không thể có ngay khi gõ (ngày > 31, tháng > 12, năm ngoài 1900 – năm nay)
+// và báo lỗi cụ thể khi đã gõ đủ (tháng 4 chỉ có 30 ngày, năm không nhuận, sau hôm nay, ngày cấp trước ngày sinh…).
 function dateTrio(path, e, hint) {
-  const f = (key, ph, max, next) => textIn(`${path}.${key}`, { cls: 'c', mode: 'numeric', digits: true, max, e, ph, next: next && `${path}.${next}`, aria: `${hint} – ${ph}` });
-  return h('fieldset', { class: 'field' }, h('legend', { class: 'lab' }, hint),
+  const sinh = () => (path === 'nc' ? isoOf(S.d.ns) : null);
+  const onLoi = (biChan) => datLoiNgay(e, biChan || loiNgayDangGo(get(path), hint, sinh()));
+  const f = (key, ph, max, next) => textIn(`${path}.${key}`, { cls: 'c', mode: 'numeric', digits: true, max, e, ph, next: next && `${path}.${next}`, aria: `${hint} – ${ph}`,
+    chan: (v) => chanNgay(key, v), onLoi });
+  return h('fieldset', { class: 'field', 'data-trio': e }, h('legend', { class: 'lab' }, hint),
     h('div', { class: 'dob' }, f('d', 'Ngày', 2, 'm'), f('m', 'Tháng', 2, 'y'), f('y', 'Năm', 4)), errNode(e));
 }
 
@@ -687,7 +750,7 @@ async function traMa(q) {
   S.maBusy = true; S.maErr = ''; if (!q.m) render();
   try {
     const r = await api('/api/ma-kham?' + new URLSearchParams(q).toString());
-    S.maBusy = false; S.moi = r; S.moiKhoa = khoa.trim();
+    S.maBusy = false; S.moi = r; S.moiKhoa = khoa.trim(); S.dieuChinh = false;
     const [y, m, d] = r.ngay_sinh.split('-');
     S.d = Object.assign(blank(), { ho_ten: r.ho_ten, gioi_tinh: r.gioi_tinh, ns: { d, m, y }, sdt: r.sdt, cong_ty: r.cong_ty });
     loadDraft();
@@ -718,7 +781,8 @@ SCREENS.da_dang_ky = () => {
     h('div', { class: 'notice info the-dk', role: 'status', id: 'da-hoan-thanh' }, ic('check', 26, 2.4),
       h('div', {}, h('b', {}, 'Đã hoàn thành đăng ký'),
         h('span', {}, `Ông/Bà ${m.ho_ten} đã gửi thông tin khai báo${khi}.`),
-        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost sm', id: 'dieu-chinh', onclick: () => go('ca_nhan') }, ic('edit', 22, 2.2), 'Điều chỉnh thông tin')))),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost sm' + (S.taiBanCu ? ' wait' : ''), id: 'dieu-chinh', onclick: batDauDieuChinh },
+          ic('edit', 22, 2.2), S.taiBanCu ? 'Đang tải thông tin đã gửi…' : 'Điều chỉnh thông tin')))),
     h('div', { class: 'notice info the-dk', role: 'note', id: 'xem-ma' }, ic('barcode', 26, 2.2),
       h('div', {}, h('b', {}, 'Xem mã đăng ký khám'),
         S.xemMa
@@ -729,6 +793,49 @@ SCREENS.da_dang_ky = () => {
   shell('da_dang_ky', main, null);
 };
 
+// Bản khai đã gửi (dạng lưu trên máy chủ) → dữ liệu form
+function tuBanDaGui(r) {
+  const cn = r.ca_nhan || {}, gt = r.giay_to || {}, bs = r.bo_sung || {}, gd = r.tien_su_gia_dinh || {}, bt = r.tien_su_ban_than || {};
+  const ngay = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y && m && d ? { d, m, y } : { d: '', m: '', y: '' }; };
+  const dc = (a) => ({ tinh: (a && a.tinh) || '', xa: (a && a.phuong_xa) || '', so: (a && a.so_nha_duong) || '' });
+  const giong = typeof bs.noi_o_giong_thuong_tru === 'boolean' ? bs.noi_o_giong_thuong_tru : null;
+  return Object.assign(blank(), {
+    cong_ty: S.d.cong_ty,
+    ho_ten: cn.ho_ten || '', gioi_tinh: cn.gioi_tinh || '', ns: ngay(cn.ngay_sinh), sdt: cn.so_dien_thoai || '',
+    cccd: String(gt.cccd || ''), nc: ngay(gt.ngay_cap), noi_cap: gt.noi_cap || '', tt: dc(gt.thuong_tru),
+    dan_toc: bs.dan_toc || '', nghe: bs.nghe_nghiep || '', giong, nh: giong === false ? dc(bs.noi_o_hien_tai) : dc(null),
+    gd: { khong: gd.co === false, benh: Array.isArray(gd.benh) ? gd.benh.slice() : [], khac_chon: !!gd.benh_khac, khac: gd.benh_khac || '' },
+    bt: Object.fromEntries((Array.isArray(bt.tra_loi) ? bt.tra_loi : []).filter((x) => x && x.stt).map((x) => [x.stt, x.tra_loi])),
+    benh_khac: bt.benh_khac || '',
+  });
+}
+
+// "Điều chỉnh thông tin": tải bản đã gửi (bản mới nhất trên máy chủ) và điền lại toàn bộ form
+async function batDauDieuChinh() {
+  if (S.taiBanCu) return;
+  S.taiBanCu = true; rerender();
+  try {
+    const r = await api('/api/ma-kham/da-gui?' + new URLSearchParams({ m: S.moiKhoa }).toString());
+    S.taiBanCu = false;
+    S.d = tuBanDaGui(r); S.dieuChinh = true; S.errs = {}; S.showErr = false;
+    go('ca_nhan');
+  } catch (er) {
+    S.taiBanCu = false; rerender();
+    notify('Không tải được thông tin đã gửi: ' + (er.status ? er.message : 'chưa kết nối được máy chủ') + '. Vui lòng thử lại.');
+  }
+}
+
+// Khi điều chỉnh: bấm (hoặc Tab) vào một ô chữ thì bôi đen toàn bộ nội dung ô đó, gõ là thay luôn nội dung sai.
+// Bấm thêm lần nữa vào ô đang chọn thì đặt con trỏ như bình thường (để sửa một vài ký tự).
+(() => {
+  let truocDo = null;
+  const laO = (t) => S.dieuChinh && t instanceof Element && t.matches('input.in[type=text], textarea.in');
+  const boiDen = (el) => { try { el.setSelectionRange(0, el.value.length); } catch { el.select(); } };
+  document.addEventListener('pointerdown', () => { truocDo = document.activeElement; }, true);
+  document.addEventListener('focusin', (ev) => { if (laO(ev.target)) boiDen(ev.target); });
+  document.addEventListener('click', (ev) => { if (laO(ev.target) && truocDo !== ev.target) boiDen(ev.target); truocDo = document.activeElement; });
+})();
+
 SCREENS.hoan_tat = () => {
   const main = h('div', { style: 'display:contents' },
     h('div', { class: 'ok', 'aria-hidden': 'true' }, ic('check', 72, 3, '#0A6F69')),
@@ -736,7 +843,7 @@ SCREENS.hoan_tat = () => {
     maVach(S.ref),
     h('p', { class: 'muted' }, 'Vui lòng đưa mã vạch này cho nhân viên.'));
   shell('hoan_tat', h('div', { class: 'finish' }, main),
-    h('button', { type: 'button', class: 'btn ghost grow', onclick: () => { S.d = blank(); S.ref = null; S.resume = null; clearDraft(); S.moi = null; S.maNhap = ''; go('ca_nhan'); } }, ic('home', 26, 2.3), 'Về trang đầu'));
+    h('button', { type: 'button', class: 'btn ghost grow', onclick: () => { S.d = blank(); S.ref = null; S.resume = null; clearDraft(); S.moi = null; S.maNhap = ''; S.dieuChinh = false; go('ca_nhan'); } }, ic('home', 26, 2.3), 'Về trang đầu'));
 };
 
 // ============================================================ gửi dữ liệu
@@ -786,7 +893,7 @@ async function submit() {
   rerender();
   try {
     const r = await api('/api/khai-bao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
-    S.sending = false; S.ref = r.ma;
+    S.sending = false; S.ref = r.ma; S.dieuChinh = false;
     clearDraft();
     go('hoan_tat');
   } catch (er) {

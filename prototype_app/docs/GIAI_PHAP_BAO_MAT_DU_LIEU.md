@@ -1,6 +1,6 @@
 # Giải pháp bảo mật dữ liệu khách hàng: che thông tin trên file Excel, RPA vẫn nhập đủ vào OH
 
-> **Trạng thái: đề xuất, CHƯA triển khai** (ghi ngày 26/11/2026). Hiện tại `data/khai_bao.json` và file Excel xuất cho RPA vẫn là chữ thường, có đủ CCCD và số điện thoại.
+> **Trạng thái** (cập nhật 30/11/2026): **đã triển khai** mã hóa trường nhạy cảm trong `data/khai_bao.json` và `data/danh_sach_kham.json` (AES-256-GCM, khóa bọc bằng DPAPI; xem README mục "Mã hóa dữ liệu" và `tools/ma_hoa_du_lieu.py`). **Chưa triển khai**: che Excel + cột mã hóa và phần sửa RPA (mục 3, 7), mật khẩu mở khóa (mục 5). File Excel xuất cho RPA vẫn là chữ thường, có đủ CCCD và số điện thoại.
 
 ## 1. Mục tiêu và phạm vi
 
@@ -35,7 +35,7 @@ Khách gửi → app lưu (mã hóa) → xuất Excel: ô hiển thị = bản c
 
 | Nơi | Hiện tại | Đề xuất |
 | --- | --- | --- |
-| `data/khai_bao.json` | Chữ thường, gồm cả tiền sử bệnh | **Mã hóa ngay khi khách gửi**. Nếu chỉ che Excel, người vào máy chỉ cần mở file này. |
+| `data/khai_bao.json` | **Đã mã hóa** (30/11/2026): ngày sinh, SĐT, giấy tờ, thông tin bổ sung, tiền sử bệnh; họ tên, giới tính, tuổi còn chữ thường | **Mã hóa ngay khi khách gửi**. Nếu chỉ che Excel, người vào máy chỉ cần mở file này. |
 | `web bung\<ngày>\DS_app_*.xlsx` | Chữ thường | Bản che + cột mã hóa |
 | `ds lỗi*.xlsx` | Chữ thường; lý do lỗi có thể in nguyên địa chỉ | Che |
 | `bao_cao_thay_doi.xlsx` | Giá trị trước và sau khi sửa | Che |

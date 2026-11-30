@@ -1,13 +1,14 @@
 """Tiến trình RPA do server.py mở khi bấm "Tạo danh sách" trên trang bệnh viện: điền danh sách vào OH rồi thoát.
 
-Dùng đúng bộ máy của RPA_OHDemo (RPA/rpa_tool: tìm trùng, tạo/cập nhật, đọc lại sau khi lưu, ds lỗi, nhật ký thay đổi),
-không có cửa sổ riêng. Chạy tách khỏi server để lỗi điều khiển OH không làm dừng trang web.
+Dùng đúng bộ máy của RPA_OHDemo (RPA/rpa_tool: tìm trùng, tạo/cập nhật, đọc lại sau khi lưu, nhật ký thay đổi),
+không có cửa sổ riêng và KHÔNG ghi file: mọi kết quả gửi về server để lưu vào cơ sở dữ liệu. Chạy tách khỏi server để lỗi điều khiển OH không làm dừng trang web.
 
 Giao tiếp (mỗi dòng một JSON, UTF-8) — dữ liệu chỉ đi qua ống nối, không tạo file danh sách:
   stdin : dòng đầu {"header": [...], "rows": [{"ma", "line", "values"}], "folder": "...", "file_name": "..."};
           sau đó dòng "dung" để dừng sau người đang xử lý. stdin đóng (server tắt) cũng dừng như vậy.
-  stdout: {"su_kien": "san_sang"} | {"su_kien": "dong", "ma", "trang_thai"} | {"su_kien": "xong", "ds_loi"}
-          | {"su_kien": "loi", "loi"}
+  stdout: {"su_kien": "san_sang"} | {"su_kien": "dong", "ma", "trang_thai"} | {"su_kien": "thay_doi", "entry"}
+          | {"su_kien": "xong", "ds_loi": null} | {"su_kien": "loi", "loi"}
+          ("thay_doi": vết trước / sau của một hồ sơ trên OH: line, pid, action, before, after, expected, manual, at)
 Cần pywinauto, pywin32, openpyxl.
 Dòng đầu có thể kèm "giay_moi_o": mỗi ô điền vào OH kéo dài ít nhất bấy nhiêu giây (máy chủ lấy từ cau_hinh.json "rpa_giay_moi_o").
 Biến môi trường RPA_OH_PID (chỉ khi kiểm thử): chỉ điều khiển cửa sổ OH của tiến trình đó.
@@ -17,6 +18,7 @@ import os
 import sys
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 sys.coinit_flags = 0                        # COM đa luồng, như luồng nền của RPA_OHDemo
@@ -58,12 +60,23 @@ def main():
         import win32con
         import win32gui
         import win32process
+        from rpa_tool import audit_trail, journal, runner
         from rpa_tool import ohdemo_engine as oh
         from rpa_tool.runner import run_rows
-        from shared.excel import error_file_name
         from shared.identity import ReviewRequired
     except ImportError as e:
         return gui(su_kien="loi", loi=f"Máy chủ thiếu thư viện để chạy RPA ({e.name}). Cần pywinauto, pywin32, openpyxl.")
+
+    # Bản web không ghi file nào: nhật ký thay đổi (trước / sau) gửi về server để lưu vào cơ sở dữ liệu (mã hóa);
+    # ds lỗi do server tự lập từ kết quả từng dòng; nhật ký tiến độ do server ghi (bảng oh_dong). Bản RPA_OHDemo.exe chạy riêng không đổi.
+    def ghi_thay_doi(_thu_muc, entry):
+        entry = dict(entry, at=datetime.now().isoformat(timespec="seconds"))
+        gui(su_kien="thay_doi", entry=entry)
+        return entry
+    audit_trail.record = ghi_thay_doi
+    audit_trail.write_change_report = lambda *a, **k: None
+    runner.write_errors = lambda *a, **k: None
+    journal.record = lambda *a, **k: None
 
     chi_pid = os.environ.get("RPA_OH_PID")
     cua_so = []
@@ -84,8 +97,7 @@ def main():
             win32gui.ShowWindow(cua, win32con.SW_SHOWNOACTIVATE)
         may = oh.OhDemoRPA()
         cham_moi_o(may, float(viec.get("giay_moi_o") or 0))
-        thu_muc = Path(viec["folder"])
-        thu_muc.mkdir(parents=True, exist_ok=True)
+        thu_muc = Path(viec["folder"])                 # không tạo thư mục: bản web không ghi file
         header = viec["header"]
         muc = [(r["ma"], r["line"], r["values"],
                 {"line": r["line"], "values": r["values"], "cells": [str(r["values"].get(c, "")) for c in header]})
@@ -125,8 +137,7 @@ def main():
         run_rows(may, muc, dung, lambda ma, text: gui(su_kien="dong", ma=ma, trang_thai=text), thu_muc, header, (), viec["file_name"])
     except Exception as e:
         return gui(su_kien="loi", loi=f"RPA dừng giữa chừng: {str(e)[:200]}")
-    ds_loi = thu_muc / error_file_name(viec["file_name"])
-    gui(su_kien="xong", ds_loi=str(ds_loi) if ds_loi.exists() else None)
+    gui(su_kien="xong", ds_loi=None)
 
 
 if __name__ == "__main__":

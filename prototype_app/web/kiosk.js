@@ -95,7 +95,7 @@
     catch { const e = new Error('Mất kết nối với hệ thống. Vui lòng gặp nhân viên tại quầy.'); e.status = 0; throw e; }
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
-      const e = new Error(j.loi || 'Hệ thống đang bận. Vui lòng gặp nhân viên tại quầy.'); e.status = r.status; throw e;
+      const e = new Error(j.loi || 'Hệ thống đang bận. Vui lòng gặp nhân viên tại quầy.'); e.status = r.status; e.data = j; throw e;
     }
     return r;
   }
@@ -108,7 +108,7 @@
       manThongTin(t);
     } catch (e) {
       if (e.status === 404) manBao('loi', 'Không tìm thấy mã đăng ký', h('p', { class: 'phu' }, 'Vui lòng kiểm tra lại mã vạch, hoặc gặp nhân viên tại quầy tiếp đón.'));
-      else if (e.status === 409) manBao('cho', 'Chưa được công ty xác nhận', h('p', { class: 'phu' }, e.message));   // công ty chưa xác nhận vào danh sách khám
+      else if (e.status === 409) manBao('cho', e.data && e.data.chua_vao_oh ? 'Chưa có thông tin trên hệ thống' : 'Chưa được công ty xác nhận', h('p', { class: 'phu' }, e.message));   // chưa vào OH / công ty chưa xác nhận
       else manBao('loi', 'Chưa tra cứu được', h('p', { class: 'phu' }, e.message));
     }
   }

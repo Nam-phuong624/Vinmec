@@ -17,6 +17,7 @@ __pycache__/
 # Tài khoản quản lý (mã băm mật khẩu)
 data/tai_khoan.json
 data/tai_khoan.json.tmp
+data/nhat_ky_dang_nhap.jsonl
 data/nhat_ky_xuat.jsonl
 data/nhat_ky_oh.jsonl
 data/goi_cong_ty.json
@@ -35,3 +36,10 @@ data/zalo_hop_thu.json
 data/zalo_hop_thu.json.tmp
 # khóa riêng của chứng chỉ HTTPS cho điện thoại
 data/chung_chi/
+# khóa mã hóa dữ liệu khai báo (mất khóa là mất dữ liệu: sao lưu riêng, không bao giờ đưa lên repo)
+khoa_du_lieu.bin
+khoa_du_lieu.bin.tmp
+# cơ sở dữ liệu SQLite (dữ liệu khai báo, nhật ký) và các file JSON cũ đã chuyển vào CSDL
+ksk.db
+ksk.db-*
+da_chuyen_sang_csdl/

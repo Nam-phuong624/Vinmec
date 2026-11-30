@@ -395,17 +395,12 @@ async function congTyDanhSach(m, goc, matKhau) {
   await m.ev(`(()=>{const e=document.getElementById('g-0-0');const dt=new DataTransfer();dt.setData('text/plain',${JSON.stringify(bang)});
     e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));return 0})()`);
   await nghi(1500); await m.chi('.ds-t tbody', 3.5);
-  await m.noi(T, 'Lưu: mỗi người được cấp một mã khám riêng');
+  await m.noi(T, 'Lưu: mỗi người được cấp một mã khám riêng và nhận ngay tin Zalo mời khai báo (mô phỏng: chưa kết nối Zalo OA)');
+  await m.chi('.chon-zalo', 2.5);
   await m.bam('#ds-luu');
-  await doi(() => m.ev(`!document.querySelector('.dlg') && document.querySelectorAll('table.ct tbody tr').length >= 5`), 'lưu danh sách');   // lưu xong: hộp đóng, bảng có thêm người
+  await doi(() => m.ev(`!document.querySelector('.dlg') && document.querySelectorAll('table.ct tbody tr').length >= 5 && document.querySelectorAll('.zalo-ok').length > 0`), 'lưu danh sách và gửi Zalo');   // lưu xong: hộp đóng, bảng có thêm người, đã gửi Zalo
   await nghi(1000); await m.chi('table.ct td.mk', 3);
-  await m.noi(T, 'Gửi mã khám qua Zalo cho người chưa đăng ký (mô phỏng: chưa kết nối Zalo OA)');
-  await m.bam('#b-zalo'); await nghi(1500);
-  await m.bam('#zl-chua_dk'); await nghi(1200);
-  await m.chi('.tin-mau', 2.5);
-  await m.bam('#zl-gui');
-  await doi(() => m.ev(`!document.querySelector('.dlg') && !S.zaloBusy && document.querySelectorAll('.zalo-ok').length > 0`), 'gửi Zalo');
-  await m.noi(T, 'Cột Zalo: đã gửi / lỗi gửi (số chưa dùng Zalo) cho từng người');
+  await m.noi(T, 'Cột Zalo: đã gửi / lỗi gửi (số chưa dùng Zalo); người chưa đăng ký có nút “Gửi lại” để gửi lại hoặc nhắc');
   await m.chi('table.ct', 4);
   await m.bam('#b-out'); await nghi(1200);
 }
@@ -669,6 +664,14 @@ try {
     await choBam('4 · Bệnh viện');
     await manTieuDe(chinh, 'PHẦN 4', 'Quản lý bệnh viện', ['Tìm mã, sửa thông tin khách', 'Tạo danh sách: RPA đưa vào OH', 'In phiếu khám, tải Excel']);
     await benhVien(chinh, goc, mkBv, ma, ohPid);
+  }
+  if (PHAN.has(5) && !PHAN.has(4)) {                                           // bỏ phần 4: kiosk chỉ cho khách đã vào OH → ghi sẵn vào nhật ký OH (CSDL của server demo)
+    const dong = { thoi_gian: new Date(Date.now() + 1000).toISOString().replace('Z', '+00:00'),
+      tai_khoan: 'demo', lan_id: 'demo', ma, ket_qua: 'tao', pid: 'DEMO' + ma.replace(/\D/g, '').padStart(4, '0') };
+    execFileSync(PYTHON, ['-B', '-I', '-c', 'import importlib.util,json,sys;from pathlib import Path\n'
+      + 's=importlib.util.spec_from_file_location("sv",sys.argv[1]);sv=importlib.util.module_from_spec(s);s.loader.exec_module(sv)\n'
+      + 'sv.DB_FILE=Path(sys.argv[2]);sv.ghi_nhat_ky("oh",json.loads(sys.argv[3]))',
+    path.join(APP, 'server.py'), path.join(tmp, 'khai_bao_demo.json'), JSON.stringify(dong)]);
   }
   if (PHAN.has(5)) {
     await choBam('5 · Khách tự in phiếu tại quầy');

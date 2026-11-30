@@ -49,17 +49,13 @@ a { color: var(--action); }
 .ico:hover { background: var(--accent); }
 
 /* ---------- đăng nhập ---------- */
-.login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.intro {
-  background: var(--action); color: #fff; padding: 56px 64px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
-}
-.logo-chip { align-self: flex-start; background: #fff; border-radius: 12px; padding: 12px 18px; display: flex; align-items: center; }
-.intro h1 { font-size: 40px; line-height: 48px; font-weight: 700; max-width: 520px; }
-.intro .sub { font-size: 20px; line-height: 28px; margin-top: 16px; }
-.intro ul { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; }
-.intro li { display: flex; align-items: center; gap: 12px; font-size: 18px; }
-.intro .priv { display: flex; align-items: center; gap: 12px; font-size: 16px; }
-.formside { display: flex; align-items: center; justify-content: center; padding: 40px; }
+/* một cột căn giữa: logo Vinmec, tên hệ thống, thẻ đăng nhập */
+.login { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 48px 20px; }
+.dn-dau { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.dn-dau h1 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.formside { width: 100%; display: flex; justify-content: center; }
+.quen-mk { text-align: center; color: var(--ink2); }
+.quen-mk a { color: var(--action); font-weight: 700; }
 .card {
   width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 40px;
   display: flex; flex-direction: column; gap: 22px;
@@ -79,6 +75,9 @@ a { color: var(--action); }
 .msg svg { flex: none; margin-top: 2px; }
 .msg.err { background: var(--err-bg); border-color: #F5B5AF; color: #7A1A12; }
 .msg.err svg { color: var(--err); }
+.goi-y-mk { font-size: 14px; line-height: 20px; color: var(--ink2); }
+.hien-mk { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; min-height: 44px; cursor: pointer; }
+.hien-mk input { width: 20px; height: 20px; accent-color: var(--action); }
 
 /* ---------- khung chính ---------- */
 .top { background: #fff; border-bottom: 1px solid var(--line); }
@@ -196,10 +195,7 @@ dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 /* ---------- máy tính bảng ---------- */
 @media (max-width: 1000px) {
   :root { --pad: 24px; }
-  .login { grid-template-columns: 1fr; }
-  .intro { padding: 32px 28px; gap: 24px; }
-  .intro h1 { font-size: 32px; line-height: 40px; }
-  .formside { padding: 28px 20px 40px; }
+  .login { padding: 32px 16px; gap: 24px; }
   .nav { gap: 8px; }
   .dot { min-width: 240px; }
   .acts { margin-left: 0; width: 100%; justify-content: flex-end; }
@@ -415,5 +411,20 @@ table.ds-t td.sai input.o { color: var(--err); }
 .ds-duoi { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ds-duoi .xn-tom { flex: 1; }
 .xn-tom .do { color: var(--err); }
-.tin-mau { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #F7FAFF; display: flex; flex-direction: column; gap: 6px; }
-.tin-mau span { color: #1A73E8; font-weight: 600; }
+/* cột Zalo: trạng thái + nút gửi lại cho người chưa đăng ký */
+.zalo-o { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.zalo-gui { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px;
+  background: #fff; color: var(--action); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.zalo-gui:hover { background: var(--accent); }
+.zalo-gui:disabled { opacity: .5; cursor: default; }
+/* hộp Thêm danh sách: lựa chọn gửi Zalo bên trái, nút bên phải */
+.dlg .ft.ft-zalo { justify-content: space-between; align-items: center; }
+.chon-zalo { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chon-zalo label { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; min-height: 36px; cursor: pointer; }
+.chon-zalo input { width: 20px; height: 20px; accent-color: var(--action); }
+.chon-zalo p { font-size: 13px; line-height: 18px; color: var(--ink2); padding-left: 30px; }
+.chon-zalo em { font-style: normal; color: var(--warn); }
+.ft-nut { display: flex; gap: 12px; flex-wrap: wrap; }
+/* lọc theo ngày: "Từ" sau "đến" */
+.loi-ngay { font-size: 13px; color: var(--err); font-weight: 600; }
+.dates .in[aria-invalid="true"] { border-color: var(--err); }
