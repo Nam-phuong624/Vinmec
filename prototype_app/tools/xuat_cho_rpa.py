@@ -52,8 +52,9 @@ def dong(rec, quoc_tich):
     cn, gt = rec["ca_nhan"], rec["giay_to"]
     ho, dem, ten = tach_ten(cn["ho_ten"])
     y, m, d = cn["ngay_sinh"].split("-")
+    cong_ty = "Khách lẻ" if rec.get("loai_khach") == "le" else rec["cong_ty"]["ten"]     # khách lẻ không có công ty
     return ["", "", ten, dem, ho, f"{d}/{m}/{y}", cn["gioi_tinh"], dia_chi(gt["thuong_tru"]),
-            cn.get("so_dien_thoai", ""), quoc_tich, rec["cong_ty"]["ten"], gt["cccd"], "", rec["ma"]]
+            cn.get("so_dien_thoai", ""), quoc_tich, cong_ty, gt["cccd"], "", rec["ma"]]
 
 
 def mo_dun_ma_hoa():
@@ -80,7 +81,7 @@ def doc_ban_ghi(db_path, ngay, tat_ca):
             mh.giai_ma_db(db, mh.khoa(db_path.parent, tao_moi=False) if mh.file_co_ban_ma(db_path) else None)
     except mh.LoiKhoa as e:
         sys.exit(f"Không đọc được dữ liệu đã mã hóa: {e}")
-    ds = db.get("khai_bao", [])
+    ds = [r for r in db.get("khai_bao", []) if r.get("loai_khach") != "le"]   # khách lẻ: RPA nhập từng người sau khi lễ tân duyệt
     if tat_ca:
         return ds
     iso = ngay.strftime("%Y-%m-%d")

@@ -34,7 +34,8 @@ _DAU_DPAPI, _DAU_THO = b"KSK1-DPAPI\n", b"KSK1-THO\n"
 _ENTROPY = b"Vinmec KSK - khoa du lieu khai bao"
 
 TRUONG_KHAI_BAO = (("ca_nhan", "ngay_sinh"), ("ca_nhan", "so_dien_thoai"), ("giay_to",), ("bo_sung",),
-                   ("tien_su_gia_dinh",), ("tien_su_ban_than",))
+                   ("tien_su_gia_dinh",), ("tien_su_ban_than",),
+                   ("noi_lam_viec_hoc_tap",), ("nguoi_giam_ho",))      # khách lẻ: nơi làm việc / học tập, người giám hộ
 TRUONG_DANH_SACH = (("ngay_sinh",), ("sdt",))
 
 

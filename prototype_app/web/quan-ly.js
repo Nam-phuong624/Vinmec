@@ -28,6 +28,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
@@ -797,7 +798,7 @@ function render() {
   const ov = S.view === 'main' ? (bv && !S.expired ? bvOverlay() : overlay()) : null;
   root.replaceChildren(...nodes, ...(ov ? [ov] : []));
   document.body.style.overflow = ov ? 'hidden' : '';
-  document.body.classList.toggle('bv-co-dinh', bv && S.view === 'main' && !S.expired && !!(S.bv && S.bv.data));   // trang bệnh viện: chỉ cuộn trong bảng
+  document.body.classList.toggle('bv-co-dinh', bv && S.view === 'main' && !S.expired && !!(S.bv && S.bv.data) && S.bv.tab !== 'le');   // trang bệnh viện: chỉ cuộn trong bảng (tab khách lẻ cuộn cả trang)
   document.body.classList.toggle('ct-co-dinh', !bv && S.view === 'main' && !S.expired && S.state === 'ok');              // trang công ty: cũng chỉ cuộn trong bảng
   document.body.classList.toggle('trang-bv', S.view === 'main');                                                         // trang quản lý (bệnh viện, công ty): rộng hết màn hình
   window.scrollTo(0, y);

@@ -108,6 +108,7 @@
       manThongTin(t);
     } catch (e) {
       if (e.status === 404) manBao('loi', 'Không tìm thấy mã đăng ký', h('p', { class: 'phu' }, 'Vui lòng kiểm tra lại mã vạch, hoặc gặp nhân viên tại quầy tiếp đón.'));
+      else if (e.status === 409 && e.data && e.data.khach_le) manBao('cho', e.data.tieu_de || 'Vui lòng đến quầy lễ tân', e.message !== e.data.tieu_de ? h('p', { class: 'phu' }, e.message) : null);   // khách lẻ chưa vào OH / dưới 18 tuổi
       else if (e.status === 409) manBao('cho', e.data && e.data.chua_vao_oh ? 'Chưa có thông tin trên hệ thống' : 'Chưa được công ty xác nhận', h('p', { class: 'phu' }, e.message));   // chưa vào OH / công ty chưa xác nhận
       else manBao('loi', 'Chưa tra cứu được', h('p', { class: 'phu' }, e.message));
     }

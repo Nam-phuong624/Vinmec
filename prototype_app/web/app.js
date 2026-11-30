@@ -64,11 +64,14 @@ const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 // ============================================================ trạng thái + bản nháp
 const KEY = 'ksk_ban_nhap_v1';
-const ORDER = ['ca_nhan', 'giay_to', 'bo_sung', 'gia_dinh', 'ban_than', 'xem_lai', 'hoan_tat'];
+let ORDER = ['ca_nhan', 'giay_to', 'bo_sung', 'gia_dinh', 'ban_than', 'xem_lai', 'hoan_tat'];
+// Khách lẻ khám tổng quát (mở từ mã QR tại quầy): thêm bước chọn gói khám
+const ORDER_LE = ['ca_nhan', 'giay_to', 'bo_sung', 'goi', 'gia_dinh', 'ban_than', 'xem_lai', 'hoan_tat'];
 const TITLES = { ca_nhan: 'Thông tin cá nhân', giay_to: 'Giấy tờ và địa chỉ',
-  bo_sung: 'Thông tin bổ sung', gia_dinh: 'Tiền sử gia đình', ban_than: 'Tiền sử bản thân', xem_lai: 'Xem lại và gửi' };
-const SECTION = { ca_nhan: 'a', giay_to: 'a', bo_sung: 'a', gia_dinh: 'b', ban_than: 'c' };
-const FIRST_OF = { a: 'ca_nhan', b: 'gia_dinh', c: 'ban_than' };
+  bo_sung: 'Thông tin bổ sung', goi: 'Gói khám', gia_dinh: 'Tiền sử gia đình', ban_than: 'Tiền sử bản thân', xem_lai: 'Xem lại và gửi' };
+const SECTION = { ca_nhan: 'a', giay_to: 'a', bo_sung: 'a', goi: 'd', gia_dinh: 'b', ban_than: 'c' };
+const FIRST_OF = { a: 'ca_nhan', b: 'gia_dinh', c: 'ban_than', d: 'goi' };
+const CCCD_KHONG_KHOP = 'Số CCCD không khớp với ngày sinh/giới tính, vui lòng kiểm tra lại';
 
 // Tiền sử gia đình: tích từng bệnh; "khong" = Gia đình không có ai mắc bệnh nào (loại trừ các ô còn lại)
 const blankGd = () => ({ khong: false, benh: [], khac_chon: false, khac: '' });
@@ -79,6 +82,8 @@ const blank = () => ({
   cccd: '', nc: { d: '', m: '', y: '' }, noi_cap: '', tt: { tinh: '', xa: '', so: '' },
   dan_toc: '', nghe: '', giong: null, nh: { tinh: '', xa: '', so: '' },
   gd: blankGd(), bt: {}, benh_khac: '',
+  // khách lẻ: đối tượng khám, nơi làm việc / học tập (không bắt buộc), người giám hộ (dưới 18 tuổi), gói khám, đã kiểm tra CCCD
+  doi_tuong: '', noi_lv: '', gh: { ten: '', qh: '', sdt: '' }, goi: '', da_kt: false,
 });
 
 const S = {
@@ -87,9 +92,10 @@ const S = {
   saveOk: true, resume: null,
   moi: null, moiKhoa: '', maErr: '', maBusy: false,   // mã khám do công ty gửi (thông tin điền sẵn) + khóa đã dùng (chuỗi đường dẫn / mã)
   dieuChinh: false, taiBanCu: false,                   // đang điều chỉnh bản đã gửi (form điền lại toàn bộ) / đang tải bản đó
+  le: false, leHet: false,                             // khách lẻ (phiên khai báo từ mã QR tại quầy) / phiên đã hết hạn
 };
-// Bản nháp riêng cho từng mã khám (thiết bị dùng chung)
-const khoaNhap = () => (S.moi ? KEY + ':' + S.moi.ma : KEY);
+// Bản nháp riêng cho từng mã khám (thiết bị dùng chung); khách lẻ có bản nháp riêng
+const khoaNhap = () => (S.le ? KEY + ':le' : S.moi ? KEY + ':' + S.moi.ma : KEY);
 const cache = {};
 
 function get(path) { return path.split('.').reduce((o, k) => o[k], S.d); }
@@ -201,10 +207,12 @@ function validate(screen) {
     if (loiNs) e.ngay_sinh = loiNs;
     if (!d.sdt) e.sdt = 'Nhập số điện thoại';
     else if (!/^0\d{9,10}$/.test(d.sdt)) e.sdt = 'Số điện thoại chưa đúng: gồm 10 chữ số, bắt đầu bằng số 0';
-    if (!d.cong_ty) e.cong_ty = 'Chọn công ty';
+    if (S.le) { if (!doiTuong()) e.doi_tuong = 'Chọn đối tượng khám'; }
+    else if (!d.cong_ty) e.cong_ty = 'Chọn công ty';
   }
   if (screen === 'giay_to') {
     if (!/^\d{12}$/.test(d.cccd)) e.cccd = d.cccd ? `Số CCCD gồm 12 chữ số (đã nhập ${d.cccd.length} số)` : 'Nhập số CCCD gồm 12 chữ số';
+    else if (S.le && loiCccdCheo(d.cccd, isoOf(d.ns), d.gioi_tinh)) e.cccd = CCCD_KHONG_KHOP;
     const loiNc = loiNgay(d.nc, 'Ngày cấp', isoOf(d.ns));
     if (loiNc) e.ngay_cap = loiNc;
     if (!d.noi_cap) e.noi_cap = 'Chọn nơi cấp CCCD';
@@ -212,10 +220,16 @@ function validate(screen) {
   }
   if (screen === 'bo_sung') {
     if (!d.dan_toc) e.dan_toc = 'Chọn dân tộc';
-    if (!d.nghe.trim()) e.nghe_nghiep = 'Nhập nghề nghiệp';
+    if ((!S.le || (doiTuong() || {}).nhap_nghe) && !d.nghe.trim()) e.nghe_nghiep = 'Nhập nghề nghiệp';
+    if (S.le && duoi18()) {
+      if (d.gh.ten.trim().length < 2) e['giam_ho.ho_ten'] = 'Nhập họ tên người giám hộ';
+      if (!d.gh.qh.trim()) e['giam_ho.quan_he'] = 'Nhập quan hệ với người khám';
+      if (!/^0\d{9,10}$/.test(d.gh.sdt)) e['giam_ho.so_dien_thoai'] = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng số 0';
+    }
     if (d.giong === null) e.giong = 'Chọn Có hoặc Không';
     else if (d.giong === false) addr(d.nh, 'noi_o');
   }
+  if (screen === 'goi' && !(S.cfg.goi_kham_le || []).some((g) => g.ma === d.goi)) e.goi_kham = 'Chọn gói khám';
   if (screen === 'gia_dinh') {
     if (!d.gd.khong && !d.gd.benh.length && !d.gd.khac_chon) e.gia_dinh = 'Tích vào bệnh có người mắc, hoặc chọn “Gia đình không có ai mắc bệnh nào”';
     else if (d.gd.khac_chon && !d.gd.khac.trim()) e.gd_khac = 'Ghi rõ tên bệnh';
@@ -231,7 +245,7 @@ function validate(screen) {
 
 function validateAll() {
   const save0 = S.group;
-  for (const sc of ['ca_nhan', 'giay_to', 'bo_sung', 'gia_dinh']) {
+  for (const sc of S.le ? ['ca_nhan', 'giay_to', 'bo_sung', 'goi', 'gia_dinh'] : ['ca_nhan', 'giay_to', 'bo_sung', 'gia_dinh']) {
     const e = validate(sc);
     if (Object.keys(e).length) return { screen: sc, errs: e };
   }
@@ -243,6 +257,21 @@ function validateAll() {
   S.group = save0;
   return null;
 }
+
+// Khách lẻ: kiểm tra chéo CCCD với ngày sinh và giới tính (máy chủ kiểm tra lại y hệt).
+// Chữ số thứ 4 = thế kỷ + giới tính (1900–1999: Nam 0, Nữ 1; 2000–2099: Nam 2, Nữ 3; 2100–2199: Nam 4, Nữ 5);
+// chữ số 5–6 = 2 số cuối năm sinh.
+function loiCccdCheo(cccd, iso, gioi) {
+  if (!/^\d{12}$/.test(cccd) || !iso || !['Nam', 'Nữ'].includes(gioi)) return null;   // thiếu dữ liệu: các ô đó tự báo lỗi
+  const y = +iso.slice(0, 4), tk = Math.floor(y / 100) - 19;
+  if (tk < 0 || tk > 2) return CCCD_KHONG_KHOP;
+  if (+cccd[3] !== 2 * tk + (gioi === 'Nữ' ? 1 : 0) || cccd.slice(4, 6) !== String(y % 100).padStart(2, '0')) return CCCD_KHONG_KHOP;
+  return null;
+}
+const doiTuong = () => (S.cfg.doi_tuong_kham || []).find((x) => x.ma === S.d.doi_tuong);
+const goiLe = () => (S.cfg.goi_kham_le || []).find((x) => x.ma === S.d.goi);
+// Chưa đủ 18 tuổi (tính từ ngày sinh tại ngày khai): cần người giám hộ
+const duoi18 = () => { const iso = isoOf(S.d.ns); return !!iso && ageOf(iso) < 18; };
 
 // ============================================================ điều hướng
 function go(screen, opts = {}) {
@@ -540,9 +569,31 @@ function navFoot(screen, label) {
 // ============================================================ các màn hình
 const SCREENS = {};
 
+function chonDoiTuong(ma) {
+  const d = S.d, dt = (S.cfg.doi_tuong_kham || []).find((x) => x.ma === ma);
+  d.doi_tuong = ma;
+  if (dt && dt.nghe_nghiep) d.nghe = dt.nghe_nghiep;                    // Học sinh, sinh viên: tự ghi nghề nghiệp
+  else if (dt && !dt.nhap_nghe) d.nghe = '';                            // đối tượng không cần nghề nghiệp
+  else if ((S.cfg.doi_tuong_kham || []).some((x) => x.nghe_nghiep && x.nghe_nghiep === d.nghe)) d.nghe = '';
+  save(); clearErr('doi_tuong'); clearErr('nghe_nghiep'); rerender();
+}
+
+function phanKhachLe() {
+  const ds = S.cfg.doi_tuong_kham || [];
+  return [
+    h('fieldset', { class: 'field group', style: 'gap:10px' }, h('legend', { class: 'lab', style: 'margin-bottom:12px' }, 'Đối tượng khám'),
+      h('div', { class: 'list' }, ds.map((x) => h('label', { class: 'choice' + (S.d.doi_tuong === x.ma ? ' on' : '') },
+        h('input', { type: 'radio', name: 'doi_tuong', checked: S.d.doi_tuong === x.ma, 'data-k': 'doi_tuong=' + x.ma, 'data-e': 'doi_tuong',
+          onchange: () => chonDoiTuong(x.ma) }), h('span', {}, x.ten)))),
+      errNode('doi_tuong')),
+    h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Nơi làm việc / học tập ', h('small', { class: 'muted' }, '(không bắt buộc)')),
+      textIn('noi_lv', { cls: 'text', max: 200, ph: 'Ví dụ: Trường THPT ABC' })),
+  ];
+}
+
 SCREENS.ca_nhan = () => {
-  if (S.cfg.bat_buoc_ma && !S.moi) return SCREENS.ma();
-  const company = S.moi ? h('div', { class: 'field' }, h('div', { class: 'lab' }, 'Công ty'),
+  if (S.cfg.bat_buoc_ma && !S.moi && !S.le) return SCREENS.ma();
+  const company = S.le ? phanKhachLe() : S.moi ? h('div', { class: 'field' }, h('div', { class: 'lab' }, 'Công ty'),
     h('div', { class: 'co-dinh', 'data-k': 'cong_ty' }, S.moi.cong_ty.ten, h('small', {}, 'Mã khám ' + S.moi.ma)))
     : h('div', { class: 'field' }, h('div', { class: 'lab' }, 'Ông/Bà làm việc ở công ty nào?'),
     pickBtn(S.d.cong_ty ? S.d.cong_ty.ten : '', 'Chọn công ty', () => {
@@ -588,6 +639,45 @@ SCREENS.giay_to = () => {
   shell('giay_to', main, navFoot('giay_to'));
 };
 
+// Nghề nghiệp: khách đoàn luôn nhập; khách lẻ chỉ nhập khi là "Người lao động", học sinh / sinh viên thì tự ghi
+function oNghe() {
+  const dt = S.le ? doiTuong() : null;
+  if (S.le && !(dt && dt.nhap_nghe)) {
+    return dt && dt.nghe_nghiep ? h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lab' }, 'Nghề nghiệp'),
+      h('div', { class: 'co-dinh', 'data-k': 'nghe' }, dt.nghe_nghiep)) : h('div', {});
+  }
+  return h('label', { class: 'field', style: 'gap:8px' }, h('span', { class: 'lab' }, 'Nghề nghiệp'),
+    textIn('nghe', { cls: 'text', e: 'nghe_nghiep' }), errNode('nghe_nghiep'));
+}
+
+function phanGiamHo() {
+  return h('fieldset', { class: 'field group', id: 'giam-ho' }, h('legend', { class: 'lab', style: 'margin-bottom:6px' }, 'Người giám hộ'),
+    h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Người khám chưa đủ 18 tuổi: cần thông tin người giám hộ (cha, mẹ hoặc người giám hộ hợp pháp).'),
+    h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Họ và tên người giám hộ'),
+      textIn('gh.ten', { cls: 'caps', caps: true, ta: true, e: 'giam_ho.ho_ten' }), errNode('giam_ho.ho_ten')),
+    h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Quan hệ với người khám'),
+      textIn('gh.qh', { cls: 'text', max: 50, ph: 'Ví dụ: Mẹ', e: 'giam_ho.quan_he' }), errNode('giam_ho.quan_he')),
+    h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Số điện thoại người giám hộ'),
+      textIn('gh.sdt', { mode: 'tel', digits: true, max: 11, e: 'giam_ho.so_dien_thoai' }), errNode('giam_ho.so_dien_thoai')));
+}
+
+// Bước chọn gói khám tổng quát (khách lẻ). Danh mục: cau_hinh.json "goi_kham_le".
+SCREENS.goi = () => {
+  const ds = S.cfg.goi_kham_le || [];
+  const main = [
+    h('h1', {}, 'Gói khám'),
+    h('p', { class: 'muted' }, 'Chọn gói khám sức khỏe tổng quát. Lễ tân sẽ xác nhận lại gói khám khi duyệt.'),
+    h('fieldset', { class: 'field group', style: 'gap:10px' }, h('legend', { class: 'lab', style: 'margin-bottom:12px' }, 'Gói khám tổng quát'),
+      h('div', { class: 'list' }, ds.map((g) => h('label', { class: 'choice' + (S.d.goi === g.ma ? ' on' : '') },
+        h('input', { type: 'radio', name: 'goi', checked: S.d.goi === g.ma, 'data-k': 'goi=' + g.ma, 'data-e': 'goi_kham',
+          onchange: () => { set('goi', g.ma); clearErr('goi_kham'); rerender(); } }),
+        h('span', {}, h('b', {}, g.ten), g.gia ? h('small', { style: 'display:block' }, g.gia) : null,
+          g.mo_ta ? h('small', { class: 'muted', style: 'display:block' }, g.mo_ta) : null)))),
+      errNode('goi_kham')),
+  ];
+  shell('goi', main, navFoot('goi'));
+};
+
 SCREENS.bo_sung = () => {
   const main = [
     h('h1', {}, 'Thông tin bổ sung'),
@@ -598,11 +688,11 @@ SCREENS.bo_sung = () => {
             onPick: (v) => { set('dan_toc', v); clearErr('dan_toc'); rerender(); } });
         }, 'dan_toc', { k: 'dan_toc', aria: 'Dân tộc' }),
         errNode('dan_toc')),
-      h('label', { class: 'field', style: 'gap:8px' }, h('span', { class: 'lab' }, 'Nghề nghiệp'),
-        textIn('nghe', { cls: 'text', e: 'nghe_nghiep' }), errNode('nghe_nghiep'))),
+      oNghe()),
     h('fieldset', { class: 'field group' }, h('legend', { class: 'lab', style: 'margin-bottom:12px' }, 'Nơi ở hiện tại có giống địa chỉ thường trú không?'),
       toggles('giong', [[true, 'Có'], [false, 'Không']], 'giong'), errNode('giong'),
       S.d.giong === false ? addrGroup('nh', 'noi_o', 'Địa chỉ nơi ở hiện tại') : null),
+    S.le && duoi18() ? phanGiamHo() : null,
   ];
   shell('bo_sung', main, navFoot('bo_sung'));
 };
@@ -684,18 +774,34 @@ SCREENS.xem_lai = () => {
   const iso = isoOf(d.ns);
   const yesQs = Object.keys(d.bt).map(Number).filter((n) => d.bt[n] === 'co').sort((x, y) => x - y);
   const noCount = T.cau_hoi.length - yesQs.length;
+  const dt = S.le ? doiTuong() : null, goi = S.le ? goiLe() : null;
+  const kiemTra = S.le ? (() => {                       // khách lẻ: họ tên và số CCCD chữ lớn, phải tích đã kiểm tra mới gửi được
+    const cb = h('input', { type: 'checkbox', id: 'da-kt', 'data-k': 'da_kt', 'data-e': 'da_kiem_tra_cccd', checked: d.da_kt,
+      onchange: () => { set('da_kt', cb.checked); clearErr('da_kiem_tra_cccd'); rerender(); } });
+    return h('section', { class: 'sec kiem-tra-cccd', id: 'kiem-tra' },
+      h('div', { class: 'lon' }, h('small', {}, 'Họ và tên'), h('b', { id: 'kt-ten' }, d.ho_ten.trim())),
+      h('div', { class: 'lon' }, h('small', {}, 'Số CCCD'), h('b', { id: 'kt-cccd' }, fmtCCCD(d.cccd))),
+      h('label', { class: 'consent' + (d.da_kt ? ' on' : '') + (S.errs.da_kiem_tra_cccd ? ' bad' : '') }, cb,
+        h('span', {}, 'Tôi đã kiểm tra họ tên và số CCCD')), errNode('da_kiem_tra_cccd'));
+  })() : null;
   const main = [
     h('h1', {}, 'Xem lại và gửi'),
     h('p', { class: 'muted' }, 'Ông/Bà kiểm tra lần cuối. Muốn sửa phần nào, bấm ', h('b', { style: 'color:#12302D' }, 'Sửa'), ' ở phần đó.'),
+    kiemTra,
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, '1. Thông tin cá nhân'), edit('a')),
       h('dl', { class: 'kv', style: 'margin:0' },
         kv('Họ và tên', d.ho_ten.trim(), true), kv('Giới tính', d.gioi_tinh),
         kv('Ngày sinh', `${vnDate(iso)} (${ageOf(iso)} tuổi)`), kv('Số điện thoại', d.sdt), kv('Số CCCD', fmtCCCD(d.cccd)),
-        kv('Ngày cấp', vnDate(isoOf(d.nc))), kv('Dân tộc', d.dan_toc), kv('Nghề nghiệp', d.nghe.trim()), kv('Công ty', d.cong_ty.ten)),
+        kv('Ngày cấp', vnDate(isoOf(d.nc))), kv('Dân tộc', d.dan_toc), kv('Nghề nghiệp', d.nghe.trim() || '—'),
+        S.le ? kv('Đối tượng khám', dt ? dt.ten : '') : kv('Công ty', d.cong_ty.ten),
+        S.le ? kv('Nơi làm việc / học tập', d.noi_lv.trim() || '—') : null),
       h('dl', { class: 'kv one split', style: 'margin:0' },
         kv('Nơi cấp CCCD', d.noi_cap),
         kv('Địa chỉ thường trú', fmtAddr(d.tt)),
-        kv('Nơi ở hiện tại', d.giong ? 'Giống địa chỉ thường trú' : fmtAddr(d.nh)))),
+        kv('Nơi ở hiện tại', d.giong ? 'Giống địa chỉ thường trú' : fmtAddr(d.nh)),
+        S.le && duoi18() ? kv('Người giám hộ', `${d.gh.ten.trim()} (${d.gh.qh.trim()}) · ${d.gh.sdt}`) : null)),
+    S.le ? h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Gói khám'), edit('d')),
+      h('dl', { class: 'kv one', style: 'margin:0' }, kv('Gói khám', goi ? goi.ten : ''))) : null,
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, '2. Tiền sử gia đình'), edit('b')),
       d.gd.khong ? h('div', { class: 'no-row' }, h('div', {}, 'Trả lời ', h('b', {}, 'KHÔNG'), ': gia đình không có ai mắc các bệnh đã nêu'))
         : [...d.gd.benh, ...(d.gd.khac_chon ? ['Bệnh khác: ' + d.gd.khac.trim()] : [])].map((t) => yes(h('div', {}, h('span', { class: 'k' }, 'Gia đình có người mắc bệnh'), h('b', {}, t))))),
@@ -837,6 +943,13 @@ async function batDauDieuChinh() {
 })();
 
 SCREENS.hoan_tat = () => {
+  if (S.le) {
+    return shell('hoan_tat', h('div', { class: 'finish' },
+      h('div', { class: 'ok', 'aria-hidden': 'true' }, ic('check', 72, 3, '#0A6F69')),
+      h('h1', { tabindex: '-1' }, 'Đã gửi thông tin thành công'),
+      maVach(S.ref),
+      h('p', { class: 'muted', id: 'le-tiep' }, 'Vui lòng đến quầy lễ tân và đưa mã vạch này để được xác nhận gói khám. Sau khi lễ tân duyệt, Quý khách quét mã vạch tại quầy tự in để nhận phiếu khám.')), null);
+  }
   const main = h('div', { style: 'display:contents' },
     h('div', { class: 'ok', 'aria-hidden': 'true' }, ic('check', 72, 3, '#0A6F69')),
     h('h1', { tabindex: '-1' }, 'Đã gửi thông tin thành công'),
@@ -851,7 +964,9 @@ function payload() {
   const d = S.d, T = S.cfg.tien_su_ban_than;
   const addr = (a) => ({ tinh: a.tinh, phuong_xa: a.xa, so_nha_duong: a.so.trim() });
   return {
-    dong_y: true, cong_ty_ma: d.cong_ty.ma, // chỉ gửi sau khi người dùng xác nhận ở hộp cam kết
+    dong_y: true, // chỉ gửi sau khi người dùng xác nhận ở hộp cam kết
+    ...(S.le ? { loai_khach: 'le', doi_tuong: d.doi_tuong, noi_lam_viec_hoc_tap: d.noi_lv.trim(), goi_kham: d.goi, da_kiem_tra_cccd: d.da_kt === true,
+      nguoi_giam_ho: duoi18() ? { ho_ten: d.gh.ten, quan_he: d.gh.qh, so_dien_thoai: d.gh.sdt } : null } : { cong_ty_ma: d.cong_ty.ma }),
     ...(S.moi ? { ma_kham: S.moiKhoa } : {}),
     ca_nhan: { ho_ten: d.ho_ten, gioi_tinh: d.gioi_tinh, ngay_sinh: isoOf(d.ns), so_dien_thoai: d.sdt },
     giay_to: { cccd: d.cccd, ngay_cap: isoOf(d.nc), noi_cap: d.noi_cap, thuong_tru: addr(d.tt) },
@@ -866,15 +981,19 @@ function confirmAndSend() {
   if (S.sending) return;
   const bad = validateAll();
   if (bad) { go(bad.screen, { group: bad.group }); showErrors(bad.errs); return; }
+  if (S.le && !S.d.da_kt) { showErrors({ da_kiem_tra_cccd: 'Tích vào ô “Tôi đã kiểm tra họ tên và số CCCD” trước khi gửi' }); return; }
+  const giamHo = S.le && duoi18();
   let m;
   const err = h('div', { class: 'err', role: 'alert', hidden: true }, ic('alert', 20, 2.4), 'Bấm vào ô “Tôi đã đọc và đồng ý” để gửi thông tin');
   const cb = h('input', { type: 'checkbox', 'data-k': 'dong_y' });
-  const lab = h('label', { class: 'consent' }, cb, h('span', {}, 'Tôi đã đọc và đồng ý'));
+  const lab = h('label', { class: 'consent' }, cb, h('span', {}, giamHo ? 'Tôi là người giám hộ, đã đọc và đồng ý' : 'Tôi đã đọc và đồng ý'));
   cb.addEventListener('change', () => { lab.classList.toggle('on', cb.checked); lab.classList.remove('bad'); err.hidden = true; cb.removeAttribute('aria-invalid'); });
   const tick = (t) => h('div', { class: 'tick' }, ic('check', 24, 2.4, '#0A6F69'), h('span', {}, t));
   const body = h('div', { style: 'display:contents' },
     h('h2', {}, 'Đồng ý sử dụng thông tin'),
-    h('div', { class: 'lead' }, ic('shield', 44, 2, '#0A6F69'), h('p', {}, 'Thông tin Ông/Bà khai báo chỉ dùng cho việc khám sức khỏe trong đợt này.')),
+    h('div', { class: 'lead' }, ic('shield', 44, 2, '#0A6F69'), h('p', {}, S.le ? 'Thông tin khai báo chỉ dùng cho việc khám sức khỏe lần này.' : 'Thông tin Ông/Bà khai báo chỉ dùng cho việc khám sức khỏe trong đợt này.')),
+    giamHo ? h('p', { class: 'giam-ho-xn', id: 'giam-ho-xn' }, 'Người khám chưa đủ 18 tuổi. Người giám hộ ', h('b', {}, `${S.d.gh.ten.trim()} (${S.d.gh.qh.trim()})`),
+      ' là người xác nhận đồng ý sử dụng thông tin.') : null,
     tick('Chỉ bác sĩ và nhân viên của đợt khám được xem.'), tick('Không dùng vào việc khác.'),
     lab, err,
     h('div', { class: 'acts' },
@@ -892,7 +1011,7 @@ async function submit() {
   S.sending = true; S.netErr = S.srvErr = null;
   rerender();
   try {
-    const r = await api('/api/khai-bao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
+    const r = await api(S.le ? '/api/le/khai-bao' : '/api/khai-bao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
     S.sending = false; S.ref = r.ma; S.dieuChinh = false;
     clearDraft();
     go('hoan_tat');
@@ -900,7 +1019,7 @@ async function submit() {
     S.sending = false;
     if (er.status) {
       const ct = er.chi_tiet ? Object.values(er.chi_tiet).join('; ') : '';
-      S.srvErr = er.message + (ct ? ': ' + ct : '') + '. Thông tin đã nhập vẫn được giữ.';
+      S.srvErr = er.message + (ct ? ': ' + ct : '') + (S.le && (er.status === 403 || er.status === 409) ? '' : '. Thông tin đã nhập vẫn được giữ.');
     } else S.netErr = true;
     rerender();
     const n = document.querySelector('.notice');
@@ -944,6 +1063,21 @@ async function boot() {
   }
   const qs = new URLSearchParams(location.search);
   history.replaceState({ screen: 'ca_nhan' }, '');
+  if (qs.get('le')) {                                  // khách lẻ: phiên khai báo do máy chủ mở khi quét mã QR tại quầy
+    try {
+      const ph = await api('/api/le/phien');
+      S.le = true; ORDER = ORDER_LE;
+      if (ph.da_gui) { S.ref = ph.da_gui; S.screen = 'hoan_tat'; render(); return; }
+    } catch (er) {
+      app.replaceChildren(h('main', { style: 'justify-content:center' },
+        h('div', { class: 'notice bad', role: 'alert', id: 'le-het' }, ic('qr', 28, 2.2), h('div', {}, h('b', {}, 'Vui lòng quét lại mã tại quầy'),
+          h('span', {}, er.status ? er.message : 'Chưa kết nối được máy chủ. Kiểm tra Wi-Fi rồi quét lại mã tại quầy.')))));
+      return;
+    }
+    loadDraft();
+    render();
+    return;
+  }
   if (qs.get('m')) {                                   // mở từ đường dẫn mời (Zalo): tự tra mã, bỏ qua màn nhập mã
     await traMa({ m: qs.get('m') });
     return;

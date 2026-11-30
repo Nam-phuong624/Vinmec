@@ -46,6 +46,32 @@ def day_month_conflict(oh_dob: str, excel_dob: str) -> bool:
     return a is not None and b is not None and a[2] == b[2] and a[:2] != b[:2]
 
 
+def classify(rows, rec, cccd=None) -> dict:
+    """Quy tắc tra hồ sơ cho KHÁCH LẺ (không ghi gì vào OH). Thà dừng còn hơn ghi sai.
+
+    rows: kết quả tìm trên OH [{pid, name, dob, phone, (cccd nếu OH có cột giấy tờ)}]; rec: ohdemo_record của khách.
+      (a) OH có CCCD: khớp đúng 1 hồ sơ theo CCCD → 'khop' (dùng PID cũ); nhiều hồ sơ cùng CCCD → 'mo_ho'.
+      (b) Không có / không khớp CCCD: có hồ sơ cùng họ tên và (cùng năm sinh hoặc cùng số điện thoại) → 'mo_ho'
+          (có thể là cùng người nhưng không xác nhận được bằng CCCD, hoặc người khác trùng tên).
+      Không có gì → 'chua_co' (tạo mới).
+    Trả {'ket_qua': 'chua_co'|'khop'|'mo_ho', 'pid', 'pids', 'ly_do'}."""
+    if cccd:
+        by_id = [r for r in rows if r.get('cccd') and r['cccd'] == cccd]
+        if len(by_id) > 1:
+            return dict(ket_qua='mo_ho', pid=None, pids=[r['pid'] for r in by_id],
+                        ly_do=f'Có {len(by_id)} hồ sơ cùng số CCCD ({", ".join(r["pid"] for r in by_id)}).')
+        if len(by_id) == 1:
+            return dict(ket_qua='khop', pid=by_id[0]['pid'], pids=[by_id[0]['pid']], ly_do='Khớp 1 hồ sơ theo CCCD.')
+    same = [r for r in rows if fold(r['name']) == fold(rec['full_name'])]
+    nghi = [r for r in same if str(r.get('dob') or '')[-4:] == rec['year'] or (r.get('phone') and r['phone'] == rec['phone'])]
+    if nghi:
+        thieu = any(not r.get('cccd') for r in nghi)
+        return dict(ket_qua='mo_ho', pid=None, pids=[r['pid'] for r in nghi],
+                    ly_do=(f'Có {len(nghi)} hồ sơ cùng họ tên và năm sinh / số điện thoại ({", ".join(r["pid"] for r in nghi)}) '
+                           + ('nhưng OH không có CCCD để xác nhận cùng người.' if thieu else 'nhưng khác CCCD.')))
+    return dict(ket_qua='chua_co', pid=None, pids=[], ly_do='Chưa có hồ sơ.')
+
+
 def find_window() -> int | None:
     found = []
 
@@ -399,8 +425,77 @@ class OhDemoRPA:
         return manual
 
     # ---- một dòng Excel ------------------------------------------------------------------------------
-    def process(self, row, stop=None) -> str:
-        """Trả về chuỗi trạng thái. Ném ReviewRequired (lỗi) hoặc NeedManual (xong nhưng còn việc điền tay)."""
+    # ---- khách lẻ: tra hồ sơ (không ghi), nhập an toàn ---------------------------------------------
+    def tra_ho_so(self, rec, cccd=None) -> dict:
+        """Tìm theo họ tên trên OH rồi áp classify(). Giao diện không như dự kiến → ReviewRequired (OH-GIAO-DIEN)."""
+        self.clear_boxes()
+        self.leave_edit()
+        state = self.search(rec['full_name'])
+        if state not in ('list', 'blank') or self.read_text('pid-search').strip() != rec['full_name']:
+            raise ReviewRequired('OH-GIAO-DIEN: kết quả tìm kiếm không như dự kiến (trang đang mở: ' + state + '); dừng, không thử tiếp.')
+        rows = self.result_rows() if state == 'list' else []
+        return classify(rows, rec, cccd)
+
+    def process_le(self, row, stop=None) -> str:
+        """Một khách lẻ: chưa có hồ sơ → tạo mới; khớp đúng 1 hồ sơ theo CCCD → chỉ điền ô trống, không ghi đè;
+        mơ hồ → ReviewRequired('TRUNG-HO-SO: ...'). OHDemo không có ô CCCD nên trường hợp 'khop' chỉ xảy ra với OH có giấy tờ."""
+        rec = ohdemo_record(row)
+        cccd = str(row['values'].get('National ID') or '').strip() or None
+        kq = self.tra_ho_so(rec, cccd)
+        if kq['ket_qua'] == 'mo_ho':
+            raise ReviewRequired('TRUNG-HO-SO: ' + kq['ly_do'] + ' Lễ tân kiểm tra trên OH.')
+        if kq['ket_qua'] == 'khop':
+            return self.fill_empty(kq['pid'], rec)
+        return OhDemoRPA.process(self, row, stop, chi_tao=True)     # gọi thẳng hàm của lớp (rpa_web có thể đã thay self.process)
+
+    def fill_empty(self, pid, rec) -> str:
+        """Hồ sơ cũ khớp theo CCCD: chỉ điền ô đang trống; chỗ khác với khai báo ghi thành danh sách cho lễ tân (NeedManual)."""
+        self.last_change = None
+        if self.search(pid) != 'view' or self.label('view-pid') != pid:
+            raise ReviewRequired('OH-GIAO-DIEN: không mở được hồ sơ ' + pid + '.')
+        self.click('edit-toggle')
+        self.wait_for(lambda: 'edit-pid' in self.index, 'mở trang Edit')
+        cur = self.read_edit()
+        if cur['pid'] != pid:
+            raise ReviewRequired(f'OH-GIAO-DIEN: trang Edit đang mở là {cur["pid"]}, không phải {pid}.')
+        before = record_fields(cur)
+        changed, khac = [], []
+        if not cur['sex']:
+            self.select('edit-sex', rec['sex']); changed.append('Sex')
+        elif cur['sex'] != rec['sex']:
+            khac.append(f'Giới tính: OH="{cur["sex"]}" ≠ khai báo="{rec["sex"]}"')
+        if not cur['dob'] or (len(cur['dob']) == 4 and cur['dob'] == rec['year']):
+            self.select('edit-dob-precision', 'Year, Month and Day')
+            self.set_text('edit-dob', rec['dob']); changed.append('Ngày sinh')
+        elif cur['dob'] != rec['dob']:
+            khac.append(f'Ngày sinh: OH="{cur["dob"]}" ≠ khai báo="{rec["dob"]}"')
+        if not cur['phone']:
+            self.set_text('edit-phone', rec['phone']); changed.append('Điện thoại')
+        elif cur['phone'] != rec['phone']:
+            khac.append(f'SĐT: OH="{cur["phone"]}" ≠ khai báo="{rec["phone"]}"')
+        ten_oh = ' '.join(x for x in (cur['first'], cur['middle'], cur['last']) if x)
+        if fold(ten_oh) != fold(rec['full_name']):
+            khac.append(f'Họ tên: OH="{ten_oh}" ≠ khai báo="{rec["full_name"]}"')
+        if not cur['addresses'] and rec['address_parts'] and rec['address_parts'][1]:
+            self.add_address(rec['address_parts']); changed.append('Địa chỉ')
+        if changed:
+            self.save_edit(pid)
+            saved = self.read_back(pid)
+            if saved['pid'] != pid:
+                raise ReviewRequired('Sau khi lưu không mở lại đúng hồ sơ ' + pid + '; cần kiểm tra tay.')
+            after = record_fields(saved)
+        else:
+            self.leave_edit()
+            after = before
+        self.last_change = dict(pid=pid, action='bổ sung ô trống' if changed else 'giữ', changed=changed, manual=khac,
+                                before=before, after=after, expected=record_expected(rec))
+        if khac:
+            raise NeedManual(f'PID {pid} · khác với khai báo (RPA không ghi đè): ' + '; '.join(khac))
+        return (f'Đã cập nhật · PID {pid} · chỉ điền ô trống: ' + ', '.join(changed)) if changed else f'Không đổi · PID {pid}'
+
+    def process(self, row, stop=None, chi_tao=False) -> str:
+        """Trả về chuỗi trạng thái. Ném ReviewRequired (lỗi) hoặc NeedManual (xong nhưng còn việc điền tay).
+        chi_tao=True (khách lẻ): chỉ tạo hồ sơ mới; thấy hồ sơ cùng họ tên và năm sinh / số điện thoại thì dừng (TRUNG-HO-SO)."""
         def check():
             if stop is not None and stop.is_set():
                 raise ReviewRequired('Đã dừng; dòng này chưa xử lý xong.')
@@ -421,6 +516,9 @@ class OhDemoRPA:
             matches = [r for r in (self.result_rows() if state == 'list' else [])
                        if fold(r['name']) == fold(rec['full_name'])]
             same_year = [r for r in matches if r['dob'][-4:] == rec['year']]
+            if chi_tao and (same_year or any(r['phone'] == rec['phone'] for r in matches)):
+                raise ReviewRequired('TRUNG-HO-SO: vừa thấy hồ sơ cùng họ tên và năm sinh / số điện thoại ('
+                                     + ', '.join(r['pid'] for r in matches) + '); không tạo mới, lễ tân kiểm tra trên OH.')
             if len(same_year) > 1:
                 raise ReviewRequired('Có ' + str(len(same_year)) + ' hồ sơ cùng tên và năm sinh (' + ', '.join(r['pid'] for r in same_year) + '); chọn tay.')
             if not same_year and any(r['phone'] == rec['phone'] for r in matches):

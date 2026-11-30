@@ -226,6 +226,12 @@ p { margin: 0; }
 .kv dt { font-size: var(--small); color: var(--ink-2); }
 .kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .kv dd.big { font-size: 22px; font-weight: 700; }
+/* khách lẻ: họ tên và số CCCD chữ lớn ở màn xem lại, khách tự kiểm tra trước khi gửi */
+.kiem-tra-cccd { border: 3px solid var(--teal); }
+.kiem-tra-cccd .lon { display: flex; flex-direction: column; gap: 2px; }
+.kiem-tra-cccd .lon small { font-size: 18px; color: #3F5A57; }
+.kiem-tra-cccd .lon b { font-size: 32px; line-height: 1.25; letter-spacing: .02em; overflow-wrap: anywhere; }
+.giam-ho-xn { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sel); font-size: 20px; }
 .kv.split { padding-top: 16px; border-top: 1px solid var(--line-soft); }
 .yes { padding: 14px 20px; background: var(--yes-bg); border: 2px solid var(--yes-line); border-radius: 14px; display: flex; align-items: center; gap: 16px; font-weight: 600; }
 .pill { flex: none; height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 20px; background: var(--yes-ink); color: #fff; font-size: var(--small); font-weight: 700; }

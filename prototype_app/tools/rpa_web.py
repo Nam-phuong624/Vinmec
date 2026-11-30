@@ -9,6 +9,8 @@ Giao tiếp (mỗi dòng một JSON, UTF-8) — dữ liệu chỉ đi qua ống 
   stdout: {"su_kien": "san_sang"} | {"su_kien": "dong", "ma", "trang_thai"} | {"su_kien": "thay_doi", "entry"}
           | {"su_kien": "xong", "ds_loi": null} | {"su_kien": "loi", "loi"}
           ("thay_doi": vết trước / sau của một hồ sơ trên OH: line, pid, action, before, after, expected, manual, at)
+Khách lẻ (dòng đầu có "che_do": "le", đúng 1 người, không thử lại): tra hồ sơ theo quy tắc khách lẻ (ohdemo_engine.classify);
+  "chi_tra": true → chỉ tra, không ghi: stdout {"su_kien": "tra", "ket_qua": "chua_co"|"khop"|"mo_ho"|"loi", "pid", "pids", "ly_do"}.
 Cần pywinauto, pywin32, openpyxl.
 Dòng đầu có thể kèm "giay_moi_o": mỗi ô điền vào OH kéo dài ít nhất bấy nhiêu giây (máy chủ lấy từ cau_hinh.json "rpa_giay_moi_o").
 Biến môi trường RPA_OH_PID (chỉ khi kiểm thử): chỉ điều khiển cửa sổ OH của tiến trình đó.
@@ -113,6 +115,23 @@ def main():
                 break
         dung.set()
     threading.Thread(target=nghe, daemon=True).start()
+
+    if viec.get("che_do") == "le":                     # khách lẻ: đúng MỘT người, không thử lại (thà dừng còn hơn ghi sai)
+        gui(su_kien="san_sang")
+        if viec.get("chi_tra"):                        # chỉ tra hồ sơ trên OH cho lễ tân xem trước khi duyệt: không ghi gì
+            try:
+                from shared.excel import ohdemo_record
+                r = muc[0][3]
+                kq = may.tra_ho_so(ohdemo_record(r), str(r["values"].get("National ID") or "").strip() or None)
+            except Exception as e:
+                return gui(su_kien="tra", ket_qua="loi", ly_do=str(e)[:300])
+            return gui(su_kien="tra", **kq)
+        may.process = lambda row, stop=None: may.process_le(row, None)
+        try:
+            run_rows(may, muc[:1], dung, lambda ma, text: gui(su_kien="dong", ma=ma, trang_thai=text), thu_muc, header, (), viec["file_name"])
+        except Exception as e:
+            return gui(su_kien="loi", loi=f"RPA dừng giữa chừng: {str(e)[:200]}")
+        return gui(su_kien="xong", ds_loi=None)
 
     goc = may.process
 

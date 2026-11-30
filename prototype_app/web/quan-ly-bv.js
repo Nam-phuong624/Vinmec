@@ -8,7 +8,7 @@
 const GOI_KHAM = { coban: 'Gói cơ bản', tieuchuan: 'Gói tiêu chuẩn' };
 const bvMoi = () => ({ data: null, state: 'ok', chon: new Set(), page: 1, xuatDang: false, xuatLoi: '', busy: false, loi: '',
   tim: '', kq: null, timLoi: '', timBusy: false, noiBat: '', chonGoi: '', inDang: '', tb: null, quetSeq: -1,
-  oh: null, ohDaHoi: false, ohBoQua: true, ohLoi: '' });
+  oh: null, ohDaHoi: false, ohBoQua: true, ohLoi: '', tab: 'doan', le: null });   // tab: 'doan' (khách đoàn) | 'le' (khách lẻ chờ duyệt)
 S.bv = bvMoi();
 
 async function bvTai(ngay) {
@@ -35,11 +35,23 @@ function dongDaChon() {
     .sort((a, b) => thuTu.get(a.cong_ty_ma) - thuTu.get(b.cong_ty_ma) || a.ho_ten.localeCompare(b.ho_ten, 'vi') || a.id.localeCompare(b.id));
 }
 
+// Hai tab: khách đoàn (danh sách theo ngày, Tạo danh sách) và khách lẻ chờ duyệt (quan-ly-le.js)
+function tabBv() {
+  const b = S.bv, so = b.le && b.le.data ? b.le.data.khach.filter((k) => k.trang_thai === 'cho_duyet' || k.trang_thai === 'loi').length : 0;
+  const tab = (id, ten, k) => h('button', { type: 'button', role: 'tab', id: 'tab-' + id, class: 'bv-tab' + (b.tab === id ? ' on' : ''), 'aria-selected': String(b.tab === id),
+    onclick: () => { if (b.tab === id) return; if (id === 'le') moTabLe(); else { b.tab = 'doan'; render(); } } }, ten, k ? h('span', { class: 'dem-tab' }, k) : null);
+  return h('div', { class: 'bv-tabs', role: 'tablist', 'aria-label': 'Loại khách' }, tab('doan', 'Khách đoàn'), tab('le', 'Khách lẻ chờ duyệt', so || null));
+}
+
 function bvView() {
   const b = S.bv, d = b.data;
   const header = dauTrang(h('div', { class: 'bv-brand' }, logo(52)), true);
+  if (b.tab === 'le' && !S.expired) {
+    const tbLe = thongBaoIn();
+    return [header, h('main', { class: 'le-main' }, h('div', { class: 'head' }, h('h1', {}, 'Khách lẻ chờ duyệt'), tabBv()), ...leView()), ...(tbLe ? [tbLe] : [])];
+  }
   const dau = h('div', { class: 'head' },
-    h('h1', {}, 'Danh sách đăng ký khám'),
+    h('div', { class: 'bv-trai' }, h('h1', {}, 'Danh sách đăng ký khám'), tabBv()),
     h('div', { class: 'bv-phai' },
       h('div', { class: 'dot' }, h('label', { for: 'bv-ngay', class: 'lbl' }, 'Ngày đăng ký'),
         h('input', { id: 'bv-ngay', class: 'in', type: 'date', value: d ? d.ngay : '', max: todayISO(),
@@ -131,6 +143,7 @@ async function bvTim(v) {
   try {
     const r = await api('bv/tim?ma=' + encodeURIComponent(ma));
     if (S.bv !== b) return;
+    if (r.khach_le) { b.timBusy = false; b.tim = ''; moTabLe(r.id); return; }      // mã KL: mở tab khách lẻ, lọc đúng khách này
     b.kq = r; b.tim = r.id; b.noiBat = r.id;
     if (r.ngay && b.data && r.ngay !== b.data.ngay) { await bvTai(r.ngay); if (S.bv !== b) return; }   // danh sách sang ngày đăng ký của người này
   } catch (e) {
@@ -364,10 +377,11 @@ async function luuSua() {
     b.tb = { ok: true, tieu: r.truong.length ? `Đã cập nhật ${r.ma}` : `${r.ma}: không có thay đổi`, text: r.truong.length ? 'Đã sửa: ' + r.truong.join(', ') + '.' : '' };
     const tb = b.tb;
     setTimeout(() => { if (S.bv === b && b.tb === tb) { b.tb = null; render(); } }, 6000);
-    await bvTai(b.data.ngay);
+    if (b.tab === 'le') { render(); await leTai(); } else await bvTai(b.data.ngay);
   } catch (e) {
     if (e.status === 401) return xuLy401(e);
     s.busy = false; s.loi = (e.data && e.data.chi_tiet) || {}; s.tb = e.status ? e.message : 'Không kết nối được hệ thống.';
+    if (e.status === 409) s.loi = {};
     render();
     const o = document.querySelector('.form-sua [aria-invalid="true"]'); if (o) o.focus();
   }
@@ -404,7 +418,7 @@ function hopSua() {
       dong(truong('gioi_tinh', 'Giới tính', oChon('gioi_tinh', 'gioi_tinh', ['Nam', 'Nữ'])),
         truong('ngay_sinh', 'Ngày sinh', oNhap('ngay_sinh', 'ngay_sinh', 'date', { max: todayISO() })),
         truong('so_dien_thoai', 'Số điện thoại', oNhap('so_dien_thoai', 'so_dien_thoai', 'tel', { inputmode: 'numeric' }))),
-      truong('cong_ty', 'Công ty', oChon('cong_ty', 'cong_ty_ma', s.ds.cong_ty)),
+      f.loai_khach === 'le' ? phanSuaLe(s, f, dong, truong, oNhap, oChon) : truong('cong_ty', 'Công ty', oChon('cong_ty', 'cong_ty_ma', s.ds.cong_ty)),
       h('h3', {}, 'Giấy tờ'),
       dong(truong('cccd', 'Số CCCD', oNhap('cccd', 'cccd', 'text', { inputmode: 'numeric', maxlength: 12 })),
         truong('ngay_cap', 'Ngày cấp', oNhap('ngay_cap', 'ngay_cap', 'date', { max: todayISO() })),
@@ -415,7 +429,8 @@ function hopSua() {
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'sua-giong', checked: f.noi_o_giong_thuong_tru,
         onchange: async (e) => { f.noi_o_giong_thuong_tru = e.target.checked; if (!e.target.checked) await taiXa(f.noi_o_hien_tai.tinh); render(); } }), h('span', {}, 'Nơi ở hiện tại giống địa chỉ thường trú')),
       f.noi_o_giong_thuong_tru ? null : diaChi('noi_o_hien_tai', 'Nơi ở hiện tại'),
-      h('p', { class: 'goi-y' }, 'Tiền sử bệnh không sửa ở đây. Người đã đưa vào OH: sau khi sửa, bấm “Tạo danh sách” để cập nhật lại OH, rồi in lại phiếu.'));
+      h('p', { class: 'goi-y' }, f.loai_khach === 'le' ? 'Tiền sử bệnh không sửa ở đây. Khách lẻ đang lỗi: sửa xong quay về “Chờ duyệt”, duyệt lại để đưa vào OH.'
+        : 'Tiền sử bệnh không sửa ở đây. Người đã đưa vào OH: sau khi sửa, bấm “Tạo danh sách” để cập nhật lại OH, rồi in lại phiếu.'));
   }
   return h('div', { class: 'dim side', onmousedown: (e) => { if (e.target === e.currentTarget && !(s && s.busy)) dongOv(); } },
     h('div', { class: 'dlg drawer sua', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sua-title' },
@@ -423,6 +438,18 @@ function hopSua() {
       h('div', { class: 'bd' }, than),
       h('div', { class: 'ft' }, btn('Hủy', null, 'sec', dongOv, { id: 'b-cancel' }),
         btn(s.busy ? 'Đang lưu…' : 'Lưu thay đổi', 'check', '', luuSua, { id: 'sua-luu', disabled: !s.f || s.busy }))));
+}
+
+// Form sửa của khách lẻ: đối tượng, nơi làm việc / học tập, gói khám, người giám hộ (bắt buộc khi dưới 18 tuổi)
+function phanSuaLe(s, f, dong, truong, oNhap, oChon) {
+  const dt = (s.ds.doi_tuong_kham || []).map((x) => ({ ma: x.ma, ten: x.ten })), goi = (s.ds.goi_kham_le || []).map((x) => ({ ma: x.ma, ten: x.ten }));
+  return h('div', { class: 'sua-le' },
+    dong(truong('doi_tuong', 'Đối tượng khám', oChon('doi_tuong', 'doi_tuong', dt)), truong('goi_kham', 'Gói khám', oChon('goi_kham', 'goi_kham', goi))),
+    truong('noi_lam_viec_hoc_tap', 'Nơi làm việc / học tập (không bắt buộc)', oNhap('noi_lam_viec_hoc_tap', 'noi_lam_viec_hoc_tap')),
+    h('h3', {}, 'Người giám hộ (bắt buộc khi dưới 18 tuổi)'),
+    dong(truong('giam_ho.ho_ten', 'Họ và tên', oNhap('giam_ho.ho_ten', 'nguoi_giam_ho.ho_ten')),
+      truong('giam_ho.quan_he', 'Quan hệ', oNhap('giam_ho.quan_he', 'nguoi_giam_ho.quan_he')),
+      truong('giam_ho.so_dien_thoai', 'Số điện thoại', oNhap('giam_ho.so_dien_thoai', 'nguoi_giam_ho.so_dien_thoai', 'tel', { inputmode: 'numeric' }))));
 }
 
 function bvOverlay() {

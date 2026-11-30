@@ -26,6 +26,8 @@ từ máy khác đặt sau reverse proxy HTTPS (--sau-proxy).
   Trên máy chạy server: http://127.0.0.1:8000/kiosk ; máy kiosk khác (cần --dien-thoai): đường dẫn kiosk in khi khởi động.
 - Mô phỏng quầy tự in /user (chỉ máy chạy server): màn hình 1 = hình từ camera điện thoại (làm máy quét),
   màn hình 2 = kiosk; máy chủ đọc mã vạch trong khung hình rồi đưa sang kiosk.
+- Khách lẻ khám tổng quát (cần --dien-thoai): /quay hiện mã QR động (token dùng 1 lần) → khách tự khai trên điện thoại
+  (mã KL-xxxx) → lễ tân duyệt ở tab "Khách lẻ chờ duyệt" → RPA nhập OH từng khách → kiosk in phiếu.
 
 Cần Python 3 và thư viện cryptography (mã hóa dữ liệu, HTTPS); in phiếu, đọc mã vạch cần thêm thư viện (xem README).
 """
@@ -304,12 +306,17 @@ def tt_ghi(con, khoa, gia_tri):
 
 
 # ---- bản khai <-> dòng bảng khai_bao (giữ nguyên cấu trúc bản ghi mà phần còn lại của server dùng)
-_KB_THUONG = ("ma", "thoi_gian_gui", "dot_kham", "ma_kham", "so_lan_gui")
-_KB_JSON = ("giay_to", "bo_sung", "tien_su_gia_dinh", "tien_su_ban_than", "sua_lan_cuoi")
+_KB_LE_THUONG = ("loai_khach", "doi_tuong", "goi_kham", "trang_thai")          # khách lẻ (bản khách đoàn: các cột này để trống)
+_KB_LE_JSON = ("noi_lam_viec_hoc_tap", "nguoi_giam_ho", "xu_ly")
+_KB_THUONG = ("ma", "thoi_gian_gui", "dot_kham", "ma_kham", "so_lan_gui") + _KB_LE_THUONG
+_KB_JSON = ("giay_to", "bo_sung", "tien_su_gia_dinh", "tien_su_ban_than", "sua_lan_cuoi") + _KB_LE_JSON
 _KB_CN_THUONG, _KB_CN_JSON = ("ho_ten", "gioi_tinh", "tuoi"), ("ngay_sinh", "so_dien_thoai")
 _KB_COT = ("ma", "thu_tu", "thoi_gian_gui", "dot_kham", "cong_ty_ma", "cong_ty_ten", "dong_y", "ho_ten", "gioi_tinh", "tuoi",
            "ngay_sinh", "so_dien_thoai", "giay_to", "bo_sung", "tien_su_gia_dinh", "tien_su_ban_than", "ma_kham", "so_lan_gui",
-           "sua_lan_cuoi", "khac")
+           "sua_lan_cuoi", "khac") + _KB_LE_THUONG + _KB_LE_JSON
+# Cột thêm sau (CSDL tạo trước khi có khách lẻ được bổ sung lúc mở): bảng -> [(cột, kiểu)]
+_COT_THEM = {"khai_bao": [(c, "TEXT") for c in _KB_LE_THUONG + _KB_LE_JSON],   # nơi làm việc, người giám hộ: JSON mã hóa; xu_ly: JSON
+             "oh_lan": [("loai_khach", "TEXT")], "oh_thay_doi": [("loai_khach", "TEXT")]}
 
 
 def _kb_sang_dong(r):
@@ -353,11 +360,12 @@ def _dong_sang_kb(h):
     for k in ("giay_to", "bo_sung", "tien_su_gia_dinh", "tien_su_ban_than"):
         if h[k] is not None:
             r[k] = json.loads(h[k])
-    for k in ("ma_kham", "so_lan_gui"):
+    for k in ("ma_kham", "so_lan_gui") + _KB_LE_THUONG:
         if h[k] is not None:
             r[k] = h[k]
-    if h["sua_lan_cuoi"] is not None:
-        r["sua_lan_cuoi"] = json.loads(h["sua_lan_cuoi"])
+    for k in ("sua_lan_cuoi",) + _KB_LE_JSON:
+        if h[k] is not None:
+            r[k] = json.loads(h[k])
     r.update(khac)
     return r
 
@@ -398,13 +406,23 @@ def ghi_db(db):
         tt_ghi(con, "so_tiep_theo", int(db.get("so_tiep_theo", 1)))
 
 
-def ghi_ban_ghi(rec, so_tiep_theo=None):
-    """Thêm hoặc cập nhật MỘT bản khai (theo rec["ma"]); so_tiep_theo: số đếm mã KS mới (khi thêm bản mới)."""
+def ghi_ban_ghi(rec, so_tiep_theo=None, khoa_dem="so_tiep_theo"):
+    """Thêm hoặc cập nhật MỘT bản khai (theo rec["ma"]); so_tiep_theo: số đếm mã mới (khi thêm bản mới) — mã KS dùng
+    "so_tiep_theo", mã khách lẻ KL dùng "so_tiep_theo_le"."""
     r = mo_dun_ma_hoa().ma_hoa_db({"khai_bao": [rec]}, khoa_du_lieu())["khai_bao"][0]
     with csdl() as con:
         _kb_ghi_dong(con, r)
         if so_tiep_theo is not None:
-            tt_ghi(con, "so_tiep_theo", int(so_tiep_theo))
+            tt_ghi(con, khoa_dem, int(so_tiep_theo))
+
+
+def doc_ban_ghi(ma):
+    """Một bản khai (đã giải mã) theo mã, hoặc None — không đọc cả bảng."""
+    with csdl() as con:
+        h = con.execute("SELECT * FROM khai_bao WHERE ma = ?", (ma,)).fetchone()
+    if not h:
+        return None
+    return mo_dun_ma_hoa().giai_ma_db({"khai_bao": [_dong_sang_kb(h)]}, khoa_du_lieu())["khai_bao"][0]
 
 
 # ---- danh sách khám
@@ -493,9 +511,9 @@ def oh_ghi_lan_moi(luot, ten_lan, gui_di):
     """Lưu lượt vừa bắt đầu: mỗi người một dòng oh_dong (giá trị sẽ điền vào OH, mã hóa); người không gửi được cũng ghi."""
     gia_tri = {g["ma"]: g for g in gui_di}
     with csdl() as con:
-        con.execute("INSERT INTO oh_lan (lan_id, ten_lan, ngay_dang_ky, tai_khoan, bat_dau, trang_thai, thong_bao, so_nguoi) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (luot["id"], ten_lan, luot["ngay"], luot["tai_khoan"], luot["bat_dau"],
-                                                         luot["trang_thai"], "", len(luot["dong"])))
+        con.execute("INSERT INTO oh_lan (lan_id, ten_lan, ngay_dang_ky, tai_khoan, bat_dau, trang_thai, thong_bao, so_nguoi, loai_khach) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (luot["id"], ten_lan, luot["ngay"], luot["tai_khoan"], luot["bat_dau"],
+                                                            luot["trang_thai"], "", len(luot["dong"]), luot.get("loai_khach")))
         for d in luot["dong"]:
             g = gia_tri.get(d["ma"])
             ly_do = d.get("chi_tiet") or ""
@@ -516,10 +534,11 @@ def oh_cap_nhat_dong(lan_id, ma, loai, chu):
                                                     _mh(chu, "oh_dong/ly_do") if chu else None, _gio(), lan_id, ma))
 
 
-def oh_ghi_thay_doi(lan_id, ma, entry, nguon="web", con=None):
+def oh_ghi_thay_doi(lan_id, ma, entry, nguon="web", con=None, loai_khach=None):
     gia_tri = (lan_id, nguon, ma, entry.get("line"), entry.get("pid"), entry.get("action"), entry.get("at") or _gio(),
-               _mh(entry, "oh_thay_doi/du_lieu"))
-    sql = "INSERT INTO oh_thay_doi (lan_id, nguon, ma, dong, pid, hanh_dong, thoi_gian, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+               _mh(entry, "oh_thay_doi/du_lieu"), loai_khach)
+    sql = ("INSERT INTO oh_thay_doi (lan_id, nguon, ma, dong, pid, hanh_dong, thoi_gian, du_lieu, loai_khach) "
+           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
     if con is not None:
         con.execute(sql, gia_tri)
     else:
@@ -676,9 +695,21 @@ def file_du_lieu_cu():
     return [(loai, Path(f)) for loai, f in ds if Path(f).resolve().parent == cung]
 
 
+def _them_cot(con):
+    """Bổ sung cột mới cho CSDL tạo từ phiên bản trước (không đổi dữ liệu cũ; cột mới để trống = khách đoàn)."""
+    for bang, ds in _COT_THEM.items():
+        co = {h[1] for h in con.execute(f"PRAGMA table_info({bang})")}
+        for cot, kieu in ds:
+            if cot not in co:
+                con.execute(f"ALTER TABLE {bang} ADD COLUMN {cot} {kieu}")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_khai_bao_loai ON khai_bao (loai_khach, trang_thai)")
+    con.commit()
+
+
 def _khoi_tao_csdl(con, f):
     con.execute("PRAGMA journal_mode = WAL")
     con.executescript(CSDL_SCHEMA)
+    _them_cot(con)
     if tt_doc(con, "phien_ban_csdl"):
         return
     da_nhap = []
@@ -755,18 +786,91 @@ def _dia_chi(v, dc, loi, khoa):
     return {"tinh": tinh, "phuong_xa": xa, "so_nha_duong": _s(v.get("so_nha_duong"))}
 
 
-def kiem_tra(p, cfg):
-    """Trả về (bản ghi đã chuẩn hóa, {trường: lỗi})."""
+CCCD_KHONG_KHOP = "Số CCCD không khớp với ngày sinh/giới tính, vui lòng kiểm tra lại"
+
+
+def kiem_tra_cccd(cccd, ngay_sinh, gioi_tinh):
+    """Kiểm tra chéo số CCCD (mã định danh 12 số) với ngày sinh và giới tính. Trả câu báo lỗi hoặc None.
+    Chữ số thứ 4 = thế kỷ sinh + giới tính (1900–1999: Nam 0, Nữ 1; 2000–2099: Nam 2, Nữ 3; 2100–2199: Nam 4, Nữ 5);
+    chữ số 5–6 = 2 số cuối năm sinh. Không kiểm tra được 6 số cuối, ngày/tháng sinh hay CCCD có đúng của người này không."""
+    cccd = str(cccd or "")
+    if not re.fullmatch(r"\d{12}", cccd):
+        return "Số CCCD gồm 12 chữ số"
+    if isinstance(ngay_sinh, str):
+        ngay_sinh = _ngay(ngay_sinh)
+    if not isinstance(ngay_sinh, date) or gioi_tinh not in ("Nam", "Nữ"):
+        return CCCD_KHONG_KHOP
+    the_ky = ngay_sinh.year // 100 - 19                   # 1900–1999 → 0, 2000–2099 → 1, 2100–2199 → 2
+    if not 0 <= the_ky <= 2:
+        return CCCD_KHONG_KHOP
+    if int(cccd[3]) != 2 * the_ky + (1 if gioi_tinh == "Nữ" else 0) or cccd[4:6] != f"{ngay_sinh.year % 100:02d}":
+        return CCCD_KHONG_KHOP
+    return None
+
+
+def doi_tuong_cua(cfg, ma):
+    """Mục "Đối tượng khám" trong cau_hinh.json theo mã, hoặc None."""
+    return next((d for d in cfg.get("doi_tuong_kham", []) if d.get("ma") == ma), None)
+
+
+def goi_le_cua(cfg, ma):
+    """Gói khám tổng quát cho khách lẻ (cau_hinh.json "goi_kham_le") theo mã, hoặc None."""
+    return next((g for g in cfg.get("goi_kham_le", []) if g.get("ma") == ma), None)
+
+
+def _kiem_tra_le(p, cfg, loi, tuoi, ngay_sinh, gioi_tinh, cccd, nghe_go):
+    """Phần riêng của khách lẻ (dùng chung cho khách tự khai và lễ tân sửa). Trả (các trường khách lẻ, nghề nghiệp)."""
+    dt = doi_tuong_cua(cfg, _s(p.get("doi_tuong")))
+    if not dt:
+        loi["doi_tuong"] = "Chọn đối tượng khám"
+        nghe = nghe_go
+    elif dt.get("nhap_nghe"):                                       # Người lao động: tự nhập nghề nghiệp (bắt buộc)
+        nghe = nghe_go
+        if not nghe:
+            loi["nghe_nghiep"] = "Nhập nghề nghiệp"
+    else:                                                           # Học sinh, sinh viên: "Học sinh/Sinh viên"; đối tượng khác: để trống
+        nghe = dt.get("nghe_nghiep", "")
+    goi = goi_le_cua(cfg, _s(p.get("goi_kham")))
+    if not goi:
+        loi["goi_kham"] = "Chọn gói khám"
+    if "cccd" not in loi and "ngay_sinh" not in loi and "gioi_tinh" not in loi:
+        sai = kiem_tra_cccd(cccd, ngay_sinh, gioi_tinh)
+        if sai:
+            loi["cccd"] = sai
+    gh = None
+    if tuoi is not None and tuoi < 18:                              # chưa đủ 18 tuổi (tính tại ngày khai): bắt buộc người giám hộ
+        g = p.get("nguoi_giam_ho") if isinstance(p.get("nguoi_giam_ho"), dict) else {}
+        gh = {"ho_ten": re.sub(r"\s+", " ", _s(g.get("ho_ten"), 100)).upper(), "quan_he": _s(g.get("quan_he"), 50),
+              "so_dien_thoai": re.sub(r"[ .\-()]", "", _s(g.get("so_dien_thoai"), 20))}
+        if len(gh["ho_ten"]) < 2:
+            loi["giam_ho.ho_ten"] = "Nhập họ tên người giám hộ"
+        if not gh["quan_he"]:
+            loi["giam_ho.quan_he"] = "Nhập quan hệ với người khám"
+        if not re.fullmatch(r"0\d{9,10}", gh["so_dien_thoai"]):
+            loi["giam_ho.so_dien_thoai"] = "Số điện thoại gồm 10 chữ số, bắt đầu bằng số 0"
+    le = {"loai_khach": "le", "doi_tuong": dt["ma"] if dt else "", "noi_lam_viec_hoc_tap": _s(p.get("noi_lam_viec_hoc_tap"), 200),
+          "goi_kham": goi["ma"] if goi else ""}
+    if gh:
+        le["nguoi_giam_ho"] = gh
+    return le, nghe
+
+
+def kiem_tra(p, cfg, che_do="doan"):
+    """Trả về (bản ghi đã chuẩn hóa, {trường: lỗi}). che_do="le": khách lẻ (không có công ty; thêm đối tượng khám,
+    nơi làm việc / học tập, người giám hộ khi dưới 18 tuổi, gói khám, kiểm tra chéo CCCD). Khách đoàn giữ nguyên quy tắc cũ."""
     loi = {}
     p = p if isinstance(p, dict) else {}
     dc = doc_dia_chi()
     hom_nay = date.today()
+    le = che_do == "le"
 
     if p.get("dong_y") is not True:
         loi["dong_y"] = "Cần đồng ý sử dụng thông tin"
+    if le and p.get("da_kiem_tra_cccd") is not True:
+        loi["da_kiem_tra_cccd"] = "Cần xác nhận đã kiểm tra họ tên và số CCCD"
 
-    cty = next((c for c in cfg["cong_ty"] if c["ma"] == _s(p.get("cong_ty_ma"))), None)
-    if not cty:
+    cty = None if le else next((c for c in cfg["cong_ty"] if c["ma"] == _s(p.get("cong_ty_ma"))), None)
+    if not cty and not le:
         loi["cong_ty"] = "Chọn công ty"
 
     cn = p.get("ca_nhan") if isinstance(p.get("ca_nhan"), dict) else {}
@@ -803,7 +907,7 @@ def kiem_tra(p, cfg):
     if dan_toc not in cfg["dan_toc"]:
         loi["dan_toc"] = "Chọn dân tộc"
     nghe_nghiep = _s(bs.get("nghe_nghiep"), 100)
-    if not nghe_nghiep:
+    if not nghe_nghiep and not le:
         loi["nghe_nghiep"] = "Nhập nghề nghiệp"
     giong = bs.get("noi_o_giong_thuong_tru")
     if not isinstance(giong, bool):
@@ -835,13 +939,16 @@ def kiem_tra(p, cfg):
         tra_loi.append({"stt": stt, "cau_hoi": cau, "tra_loi": v})
     if tra_loi[ds["cau_benh_khac"] - 1]["tra_loi"] == "co" and not benh_khac:
         loi["benh_khac"] = "Ghi rõ tên bệnh"
+    phan_le = None
+    if le:
+        phan_le, nghe_nghiep = _kiem_tra_le(p, cfg, loi, tuoi, ngay_sinh, gioi_tinh, cccd, nghe_nghiep)
 
     if loi:
         return None, loi
     ban_ghi = {
         "thoi_gian_gui": datetime.now().astimezone().isoformat(timespec="seconds"),
         "dot_kham": cfg["dot_kham"],
-        "cong_ty": {"ma": cty["ma"], "ten": cty["ten"]},
+        "cong_ty": {"ma": cty["ma"], "ten": cty["ten"]} if cty else None,
         "dong_y_su_dung_thong_tin": True,
         "ca_nhan": {"ho_ten": ho_ten, "gioi_tinh": gioi_tinh,
                     "ngay_sinh": ngay_sinh.isoformat(), "tuoi": tuoi, "so_dien_thoai": sdt},
@@ -853,6 +960,11 @@ def kiem_tra(p, cfg):
         "tien_su_ban_than": {"tra_loi": tra_loi,
                              "benh_khac": benh_khac if tra_loi[ds["cau_benh_khac"] - 1]["tra_loi"] == "co" else ""},
     }
+    if le:                                                          # khách lẻ: không có công ty / đợt khám của công ty
+        del ban_ghi["cong_ty"], ban_ghi["dot_kham"]
+        if phan_le.get("nguoi_giam_ho"):
+            phan_le["nguoi_giam_ho"]["xac_nhan_dong_y"] = True     # người giám hộ là người xác nhận đồng ý sử dụng thông tin
+        ban_ghi.update(phan_le)
     return ban_ghi, {}
 
 
@@ -884,7 +996,7 @@ def luu_khai_bao(payload):
                                       "so_lan_gui": int(db["khai_bao"][cu].get("so_lan_gui", 1)) + 1,
                                       "sua_lan_cuoi": {"thoi_gian": now, "tai_khoan": "(nhân viên khai lại)", "truong": []}}
             else:
-                so = max(int(db.get("so_tiep_theo", 1)), len(db["khai_bao"]) + 1)
+                so = max(int(db.get("so_tiep_theo", 1)), sum(r.get("loai_khach") != "le" for r in db["khai_bao"]) + 1)
                 ma = f"{cfg.get('tien_to_ma', 'KS')}-{so:04d}"
                 db["khai_bao"].append({"ma": ma, **ban_ghi, **({"ma_kham": nguoi["ma"]} if nguoi else {})})
                 db["so_tiep_theo"] = so + 1
@@ -892,6 +1004,26 @@ def luu_khai_bao(payload):
         if nguoi and nguoi.get("ma_dk") != ma:
             nguoi["ma_dk"] = ma
             ghi_ds(d)
+    return ma, {}
+
+
+def luu_khai_bao_le(payload):
+    """Khách lẻ tự khai tại quầy (đã quét mã QR động). Mã đăng ký riêng KL-0001, KL-0002…; trạng thái "cho_duyet"
+    (chờ lễ tân duyệt). Trả (mã, {}) hoặc (None, {trường: lỗi})."""
+    cfg = doc_cau_hinh()
+    ban_ghi, loi = kiem_tra(payload, cfg, "le")
+    if loi:
+        return None, loi
+    tien_to = str(cfg.get("tien_to_ma_le", "KL")).upper()
+    with DB_LOCK:
+        with csdl() as con:
+            so = max(int(tt_doc(con, "so_tiep_theo_le", 1)),
+                     1 + (con.execute("SELECT COUNT(*) FROM khai_bao WHERE loai_khach = 'le'").fetchone()[0]))
+        ma = f"{tien_to}-{so:04d}"
+        rec = {"ma": ma, **ban_ghi, "trang_thai": "cho_duyet", "xu_ly": {}}
+        ghi_ban_ghi(rec, so + 1, "so_tiep_theo_le")
+    ghi_nhat_ky("le", {"thoi_gian": rec["thoi_gian_gui"], "ma": ma, "viec": "khai_bao",
+                       "duoi_18": bool(rec.get("nguoi_giam_ho"))})          # không ghi tên, CCCD, số điện thoại
     return ma, {}
 
 
@@ -1130,7 +1262,11 @@ def gui_zalo_cong_ty(cty, ids):
 NHAT_KY_SUA = DATA / "nhat_ky_sua.jsonl"
 TEN_TRUONG = {"cong_ty": "Công ty", "ho_ten": "Họ và tên", "gioi_tinh": "Giới tính", "ngay_sinh": "Ngày sinh", "so_dien_thoai": "Số điện thoại",
               "cccd": "Số CCCD", "ngay_cap": "Ngày cấp", "noi_cap": "Nơi cấp", "thuong_tru": "Địa chỉ thường trú", "dan_toc": "Dân tộc",
-              "nghe_nghiep": "Nghề nghiệp", "noi_o_hien_tai": "Nơi ở hiện tại"}
+              "nghe_nghiep": "Nghề nghiệp", "noi_o_hien_tai": "Nơi ở hiện tại",
+              "doi_tuong": "Đối tượng khám", "noi_lam_viec_hoc_tap": "Nơi làm việc / học tập", "nguoi_giam_ho": "Người giám hộ",
+              "goi_kham": "Gói khám"}                     # 4 trường cuối: chỉ khách lẻ
+LE_SUA_DUOC = ("cho_duyet", "loi")                       # khách lẻ: chỉ sửa khi đang chờ duyệt hoặc RPA báo lỗi
+TEN_TRANG_THAI_LE = {"cho_duyet": "Chờ duyệt", "da_duyet": "Đã duyệt", "tu_choi": "Từ chối", "da_vao_oh": "Đã vào OH", "loi": "Lỗi"}
 
 
 def ho_so_co_ban(rec):
@@ -1143,15 +1279,21 @@ def ho_so_co_ban(rec):
             "noi_cap": gt.get("noi_cap", ""), "thuong_tru": dc(gt.get("thuong_tru")), "dan_toc": bs.get("dan_toc", ""),
             "nghe_nghiep": bs.get("nghe_nghiep", ""), "noi_o_giong_thuong_tru": giong is not False,
             "noi_o_hien_tai": dc(bs.get("noi_o_hien_tai") if giong is False else gt.get("thuong_tru")),
-            "thoi_gian_gui": rec.get("thoi_gian_gui", ""), "sua_lan_cuoi": rec.get("sua_lan_cuoi")}
+            "thoi_gian_gui": rec.get("thoi_gian_gui", ""), "sua_lan_cuoi": rec.get("sua_lan_cuoi"),
+            **({"loai_khach": "le", "doi_tuong": rec.get("doi_tuong", ""), "noi_lam_viec_hoc_tap": rec.get("noi_lam_viec_hoc_tap") or "",
+                "nguoi_giam_ho": {k: (rec.get("nguoi_giam_ho") or {}).get(k, "") for k in ("ho_ten", "quan_he", "so_dien_thoai")},
+                "co_giam_ho": bool(rec.get("nguoi_giam_ho")), "goi_kham": rec.get("goi_kham", ""), "trang_thai": rec.get("trang_thai", "")}
+               if rec.get("loai_khach") == "le" else {})}
 
 
-def kiem_tra_sua(p, cfg):
-    """Kiểm tra phần hành chính (như kiem_tra). Trả ({phần đã chuẩn hóa}, {trường: lỗi})."""
+def kiem_tra_sua(p, cfg, che_do="doan", ngay_khai=None):
+    """Kiểm tra phần hành chính (như kiem_tra). Trả ({phần đã chuẩn hóa}, {trường: lỗi}).
+    che_do="le": khách lẻ (không có công ty; cùng quy tắc khách lẻ như khi tự khai, tuổi tính tại ngày khai `ngay_khai`)."""
     loi, dc, hom_nay = {}, doc_dia_chi(), date.today()
+    le = che_do == "le"
     p = p if isinstance(p, dict) else {}
-    cty = next((c for c in cfg["cong_ty"] if c["ma"] == _s(p.get("cong_ty_ma"))), None)
-    if not cty:
+    cty = None if le else next((c for c in cfg["cong_ty"] if c["ma"] == _s(p.get("cong_ty_ma"))), None)
+    if not cty and not le:
         loi["cong_ty"] = "Chọn công ty"
     ho_ten = re.sub(r"\s+", " ", _s(p.get("ho_ten"), 100)).upper()
     if len(ho_ten) < 2:
@@ -1179,31 +1321,57 @@ def kiem_tra_sua(p, cfg):
     if dan_toc not in cfg["dan_toc"]:
         loi["dan_toc"] = "Chọn dân tộc"
     nghe_nghiep = _s(p.get("nghe_nghiep"), 100)
-    if not nghe_nghiep:
+    if not nghe_nghiep and not le:
         loi["nghe_nghiep"] = "Nhập nghề nghiệp"
     giong = p.get("noi_o_giong_thuong_tru") is not False
     noi_o = thuong_tru if giong else _dia_chi(p.get("noi_o_hien_tai"), dc, loi, "noi_o_hien_tai")
+    phan_le = None
+    if le:
+        moc = ngay_khai or hom_nay
+        tuoi_khai = (moc.year - ngay_sinh.year - ((moc.month, moc.day) < (ngay_sinh.month, ngay_sinh.day))) if ngay_sinh else None
+        phan_le, nghe_nghiep = _kiem_tra_le(p, cfg, loi, tuoi_khai, ngay_sinh, gioi_tinh, cccd, nghe_nghiep)
     if loi:
         return None, loi
     tuoi = hom_nay.year - ngay_sinh.year - ((hom_nay.month, hom_nay.day) < (ngay_sinh.month, ngay_sinh.day))
-    return {"cong_ty": {"ma": cty["ma"], "ten": cty["ten"]},
-            "ca_nhan": {"ho_ten": ho_ten, "gioi_tinh": gioi_tinh, "ngay_sinh": ngay_sinh.isoformat(), "tuoi": tuoi, "so_dien_thoai": sdt},
-            "giay_to": {"cccd": cccd, "ngay_cap": ngay_cap.isoformat(), "noi_cap": noi_cap, "thuong_tru": thuong_tru},
-            "bo_sung": {"dan_toc": dan_toc, "nghe_nghiep": nghe_nghiep, "noi_o_giong_thuong_tru": giong, "noi_o_hien_tai": noi_o}}, {}
+    if le:
+        tuoi = tuoi_khai
+    out = {"ca_nhan": {"ho_ten": ho_ten, "gioi_tinh": gioi_tinh, "ngay_sinh": ngay_sinh.isoformat(), "tuoi": tuoi, "so_dien_thoai": sdt},
+           "giay_to": {"cccd": cccd, "ngay_cap": ngay_cap.isoformat(), "noi_cap": noi_cap, "thuong_tru": thuong_tru},
+           "bo_sung": {"dan_toc": dan_toc, "nghe_nghiep": nghe_nghiep, "noi_o_giong_thuong_tru": giong, "noi_o_hien_tai": noi_o}}
+    if le:
+        out["le"] = phan_le
+    else:
+        out = {"cong_ty": {"ma": cty["ma"], "ten": cty["ten"]}, **out}
+    return out, {}
 
 
 def sua_ho_so(ma, p, tai_khoan):
-    """Sửa phần hành chính của bản khai `ma`. Trả (danh sách trường đã đổi, {lỗi}) hoặc (None, None) nếu không có mã."""
-    moi, loi = kiem_tra_sua(p, doc_cau_hinh())
+    """Sửa phần hành chính của bản khai `ma`. Trả (danh sách trường đã đổi, {lỗi}) hoặc (None, None) nếu không có mã.
+    Khách lẻ: chỉ sửa khi đang chờ duyệt / RPA báo lỗi (lỗi trả {"trang_thai": lý do}); sửa xong bản đang lỗi quay về
+    "chờ duyệt" (lễ tân duyệt lại) và bỏ kết quả tra PID cũ."""
+    cfg = doc_cau_hinh()
+    truoc = doc_ban_ghi(ma)
+    le = bool(truoc) and truoc.get("loai_khach") == "le"
+    if le and truoc.get("trang_thai") not in LE_SUA_DUOC:
+        return None, {"trang_thai": f"{ma} đang ở trạng thái “{TEN_TRANG_THAI_LE.get(truoc.get('trang_thai'), truoc.get('trang_thai'))}”: "
+                                    "chỉ sửa được khi chờ duyệt hoặc RPA báo lỗi."}
+    ngay_khai = _ngay(str((truoc or {}).get("thoi_gian_gui", ""))[:10]) if le else None
+    moi, loi = kiem_tra_sua(p, cfg, "le" if le else "doan", ngay_khai)
     if loi:
         return None, loi
     with DB_LOCK:
-        db = doc_db()
-        rec = next((r for r in db.get("khai_bao", []) if r.get("ma") == ma), None)
+        rec = doc_ban_ghi(ma)
         if rec is None:
             return None, None
+        if le and (rec.get("loai_khach") != "le" or rec.get("trang_thai") not in LE_SUA_DUOC):
+            return None, {"trang_thai": f"{ma} vừa đổi trạng thái; tải lại rồi thử lại."}
         cu = ho_so_co_ban(rec)
-        rec["cong_ty"] = moi["cong_ty"]
+        if le:
+            phan = moi.pop("le")
+            rec.pop("nguoi_giam_ho", None)
+            rec.update(phan)
+        else:
+            rec["cong_ty"] = moi["cong_ty"]
         rec.setdefault("ca_nhan", {}).update(moi["ca_nhan"])
         rec.setdefault("giay_to", {}).update(moi["giay_to"])
         rec.setdefault("bo_sung", {}).update(moi["bo_sung"])
@@ -1216,6 +1384,13 @@ def sua_ho_so(ma, p, tai_khoan):
             return [], {}
         now = datetime.now().astimezone().isoformat(timespec="seconds")
         rec["sua_lan_cuoi"] = {"thoi_gian": now, "tai_khoan": tai_khoan}
+        if le:
+            if rec.get("nguoi_giam_ho"):
+                rec["nguoi_giam_ho"]["xac_nhan_dong_y"] = True
+            xl = rec.setdefault("xu_ly", {})
+            xl.pop("tra_pid", None)                              # dữ liệu đã đổi: tra PID lại trước khi duyệt
+            if rec.get("trang_thai") == "loi":
+                rec["trang_thai"] = "cho_duyet"
         ghi_ban_ghi(rec)
     ghi_nhat_ky("sua", {"thoi_gian": now, "tai_khoan": tai_khoan, "ma": ma, "truong": doi})   # chỉ ghi TÊN trường đã sửa, không ghi giá trị
     return doi, {}
@@ -1670,7 +1845,7 @@ def dong_benh_vien(r, da_xuat, da_vao_oh=None, xn=None):
 
 def du_lieu_benh_vien(ngay=None):
     cfg = doc_cau_hinh()
-    tat_ca = doc_db().get("khai_bao", [])
+    tat_ca = [r for r in doc_db().get("khai_bao", []) if r.get("loai_khach") != "le"]     # khách lẻ: tab riêng
     theo_ngay = {}
     for r in tat_ca:
         d = str(r.get("thoi_gian_gui", ""))[:10]
@@ -1884,6 +2059,8 @@ def bat_dau_rpa(tai_khoan, ngay, cong_ty_chon, bo_qua_da_vao):
     with LUOT_LOCK:
         if LUOT and LUOT["trang_thai"] in ("dang_noi", "dang_chay"):
             return HTTPStatus.CONFLICT, {"loi": "RPA đang chạy một danh sách khác. Chờ xong hoặc bấm Dừng."}
+        if LE_DANG:
+            return HTTPStatus.CONFLICT, {"loi": f"RPA đang nhập khách lẻ {LE_DANG['ma']} vào OH. Chờ xong (khoảng một phút) rồi bấm lại."}
         truoc, LUOT = LUOT, luot
     viec = {"header": header, "rows": gui_di, "folder": str(WEB_BUNG / date.today().strftime("%d-%m-%Y")),
             "file_name": f"DS_app_OH_{ngay[8:10]}{ngay[5:7]}{ngay[0:4]}_{now:%H%M%S}.xlsx",   # tên lượt chạy, không tạo file này
@@ -1922,6 +2099,7 @@ def bat_dau_rpa(tai_khoan, ngay, cong_ty_chon, bo_qua_da_vao):
 
 
 MA_LOI = [   # (chữ có trong lý do, mã lỗi, nhóm) — theo thứ tự ưu tiên
+    ("TRUNG-HO-SO", "TRUNG-HO-SO", "Hồ sơ trùng"), ("OH-GIAO-DIEN", "OH-GIAO-DIEN", "OH"),          # RPA khách lẻ
     ("Cửa sổ OH đã đóng", "OH-DONG", "OH"), ("Mất kết nối", "OH-DONG", "OH"), ("Hết thời gian chờ", "OH-CHO", "OH"),
     ("Không điều khiển được", "OH-LOI", "OH"), ("Lỗi khi điều khiển OH", "OH-LOI", "OH"), ("Kết quả tìm kiếm không phải", "OH-THAO-TAC", "OH"),
     ("cùng tên và năm sinh", "TRUNG-HO-SO", "Hồ sơ trùng"), ("cùng họ tên và năm sinh", "TRUNG-HO-SO", "Hồ sơ trùng"),
@@ -1988,6 +2166,481 @@ def dung_rpa():
     return True
 
 
+# ---------------------------------------------------------------- khách lẻ khám tổng quát
+# Màn hình tại quầy (/quay) hiện mã QR đổi mỗi 60 giây (và đổi ngay khi có người vừa quét). Mỗi mã chứa một token ngẫu
+# nhiên 144 bit, hạn 90 giây, dùng 1 lần. Khách quét → /le?t=<token> (CHỈ cổng HTTPS của --dien-thoai, Wi-Fi nội bộ)
+# → phiên khai báo 30 phút (cookie), gửi được MỘT bản khai. Bản khai khách lẻ (mã KL-xxxx) "chờ duyệt"; lễ tân duyệt xong
+# thì tự vào hàng đợi RPA — mỗi lúc MỘT khách, không chạy cùng lượt "Tạo danh sách" của khách đoàn.
+# Token, phiên khai báo, hàng đợi chỉ trong bộ nhớ: khởi động lại server thì khách quét lại mã; khách "đã duyệt" mà chưa
+# chạy thì lễ tân bấm "Đưa vào OH" lại.
+
+QUAY_DOI_GIAY = 60                          # mã QR trên màn hình quầy đổi sau ngần này giây
+TOKEN_HAN_GIAY = 90                         # token trong mã QR hết hạn sau ngần này giây
+PHIEN_LE_GIAY = 30 * 60                     # phiên khai báo của khách lẻ
+LE_THU_GIOI_HAN = (10, 300)                 # tối đa 10 lần mở mã sai / 5 phút mỗi IP
+LE_CHO_TOI_DA = 240                         # giây tối đa cho một việc RPA của khách lẻ
+COOKIE_LE = "ksk_le"
+COOKIE_QUAY = "ksk_quay"                    # màn hình phụ tại quầy (mã ghép cố định, lưu trong CSDL)
+QUET_LAI = "Vui lòng quét lại mã tại quầy"
+QUAY_LOCK = threading.Lock()
+QUAY = {"tokens": {}, "hien": None, "seq": 0}
+LE_PHIEN = {}                               # mã phiên -> {tao, het, da_gui}
+LE_THU = {}                                 # ip -> [thời điểm mở mã sai]
+
+
+def quay_token(now=None):
+    """Token đang hiện trên màn hình quầy; tạo mới khi đã quá 60 giây hoặc vừa có người dùng."""
+    now = time.time() if now is None else now
+    with QUAY_LOCK:
+        tk = QUAY["tokens"]
+        for t in [t for t, v in tk.items() if now - v["tao"] >= TOKEN_HAN_GIAY]:
+            del tk[t]
+        cur = QUAY["hien"]
+        if not cur or cur not in tk or tk[cur]["dung"] or now - tk[cur]["tao"] >= QUAY_DOI_GIAY:
+            cur = secrets.token_urlsafe(18)
+            tk[cur] = {"tao": now, "dung": False}
+            QUAY["hien"] = cur
+            QUAY["seq"] += 1
+        return {"token": cur, "seq": QUAY["seq"], "doi_sau": max(0, int(QUAY_DOI_GIAY - (now - tk[cur]["tao"]))),
+                "han_giay": TOKEN_HAN_GIAY}
+
+
+def dung_token(token, ip, now=None):
+    """Khách mở /le?t=token: token đúng, chưa dùng, chưa hết hạn → đánh dấu đã dùng, mở phiên khai báo.
+    Trả (mã phiên, None) hoặc (None, câu báo)."""
+    now = time.time() if now is None else now
+    with QUAY_LOCK:
+        sai = [t for t in LE_THU.get(ip, []) if now - t < LE_THU_GIOI_HAN[1]]
+        LE_THU[ip] = sai
+        if len(sai) >= LE_THU_GIOI_HAN[0]:
+            return None, "Quét sai quá nhiều lần. Vui lòng chờ vài phút rồi quét lại mã tại quầy."
+        hop = isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,64}", token)
+        v = QUAY["tokens"].get(token) if hop else None
+        if not v or v["dung"] or now - v["tao"] >= TOKEN_HAN_GIAY:
+            sai.append(now)
+            return None, QUET_LAI
+        v["dung"] = True
+        for p in [p for p, x in LE_PHIEN.items() if x["het"] <= now]:
+            del LE_PHIEN[p]
+        phien = secrets.token_urlsafe(24)
+        LE_PHIEN[phien] = {"tao": now, "het": now + PHIEN_LE_GIAY, "da_gui": None}
+        return phien, None
+
+
+def phien_le(phien, now=None):
+    """Phiên khai báo khách lẻ còn hạn (bản sao) hoặc None."""
+    now = time.time() if now is None else now
+    with QUAY_LOCK:
+        x = LE_PHIEN.get(phien) if phien else None
+        return dict(x) if x and x["het"] > now else None
+
+
+def phien_le_da_gui(phien, ma):
+    with QUAY_LOCK:
+        if phien in LE_PHIEN:
+            LE_PHIEN[phien]["da_gui"] = ma
+
+
+def ma_ghep_quay():
+    """Mã ghép CỐ ĐỊNH cho màn hình phụ tại quầy (lưu trong CSDL, không đổi khi khởi động lại)."""
+    with csdl() as con:
+        m = tt_doc(con, "ma_ghep_quay")
+        if not m:
+            m = secrets.token_urlsafe(12)
+            tt_ghi(con, "ma_ghep_quay", m)
+    return m
+
+
+def quay_cong_khai():
+    """Nội dung cho màn hình QR tại quầy. (dữ liệu, mã HTTP)."""
+    if not GHEP.get("goc"):
+        return {"loi": "Chưa bật cổng HTTPS cho điện thoại: chạy server với --dien-thoai để khách quét mã QR khai báo."}, HTTPStatus.SERVICE_UNAVAILABLE
+    t = quay_token()
+    return {"url": f"{GHEP['goc']}/le?t={t['token']}", "seq": t["seq"], "doi_sau": t["doi_sau"], "han_giay": t["han_giay"]}, HTTPStatus.OK
+
+
+# ---- hàng đợi RPA của khách lẻ: mỗi lúc một việc ("tra": chỉ tra PID, không ghi; "nhap": đưa vào OH)
+LE_LOCK = threading.Lock()
+LE_HANG = []                                # [{"loai", "ma", "tai_khoan", "them_luc"}]
+LE_DANG = None                              # việc đang chạy
+LE_TAM_DUNG = None                          # câu báo khi hàng đợi dừng vì lỗi giao diện OH (OH-GIAO-DIEN): lễ tân bấm "Chạy tiếp"
+LE_CO_VIEC = threading.Event()
+LE_LUONG = {"t": None}
+
+
+def le_hang_cong_khai():
+    with LE_LOCK:
+        return {"dang": dict(LE_DANG) if LE_DANG else None, "cho": [dict(v) for v in LE_HANG], "tam_dung": LE_TAM_DUNG}
+
+
+def le_them_viec(loai, ma, tai_khoan):
+    """Thêm việc vào hàng đợi; trả None hoặc câu lỗi (mã đã đang chờ / đang chạy)."""
+    with LE_LOCK:
+        if (LE_DANG and LE_DANG["ma"] == ma) or any(v["ma"] == ma for v in LE_HANG):
+            return f"{ma} đang chờ hoặc đang chạy RPA."
+        LE_HANG.append({"loai": loai, "ma": ma, "tai_khoan": tai_khoan, "them_luc": _gio()})
+        if not LE_LUONG["t"] or not LE_LUONG["t"].is_alive():
+            LE_LUONG["t"] = threading.Thread(target=_luong_le, daemon=True)
+            LE_LUONG["t"].start()
+    LE_CO_VIEC.set()
+    return None
+
+
+def le_dang_cho(ma):
+    with LE_LOCK:
+        return bool((LE_DANG and LE_DANG["ma"] == ma) or any(v["ma"] == ma for v in LE_HANG))
+
+
+def le_chay_tiep():
+    global LE_TAM_DUNG
+    with LE_LOCK:
+        LE_TAM_DUNG = None
+    LE_CO_VIEC.set()
+
+
+def _luong_le():
+    global LE_DANG
+    while True:
+        LE_CO_VIEC.wait(2)
+        with LE_LOCK:
+            if LE_TAM_DUNG or not LE_HANG:
+                LE_CO_VIEC.clear()
+                continue
+        viec, ban = None, False
+        with LUOT_LOCK:                                         # không điều khiển OH cùng lúc với lượt của khách đoàn
+            if LUOT and LUOT["trang_thai"] in ("dang_noi", "dang_chay"):
+                ban = True
+            else:
+                with LE_LOCK:
+                    if LE_HANG and not LE_TAM_DUNG:
+                        viec = LE_HANG.pop(0)
+                        LE_DANG = dict(viec, bat_dau=_gio())
+        if ban:
+            time.sleep(2)
+            continue
+        if not viec:
+            continue
+        try:
+            _chay_viec_le(viec)
+        except Exception as e:                                  # noqa: BLE001 — luồng hàng đợi không được chết
+            sys.stderr.write(f"Lỗi khi chạy RPA cho khách lẻ {viec['ma']}: {e}\n")
+        finally:
+            with LE_LOCK:
+                LE_DANG = None
+
+
+def ma_loi_le(ly_do):
+    """Mã lỗi cho khách lẻ: hồ sơ mơ hồ → TRUNG-HO-SO; không thấy cửa sổ / ô nhập như dự kiến → OH-GIAO-DIEN."""
+    if ly_do.startswith("TRUNG-HO-SO"):
+        return "TRUNG-HO-SO", "Hồ sơ trùng"
+    ma, nhom = ma_loi(ly_do)
+    if nhom == "OH" or "OH chưa được khởi động" in ly_do or "cửa sổ OH" in ly_do or "RPA dừng" in ly_do or "tiến trình RPA" in ly_do:
+        return "OH-GIAO-DIEN", "OH"
+    return ma, nhom
+
+
+def _le_ghi(ma, sua):
+    """Đọc – sửa – ghi MỘT bản khai khách lẻ trong khóa. sua(rec) trả None hoặc câu lỗi. Trả (rec, lỗi)."""
+    with DB_LOCK:
+        rec = doc_ban_ghi(ma)
+        if not rec or rec.get("loai_khach") != "le":
+            return None, "Không tìm thấy khách lẻ với mã này"
+        loi = sua(rec)
+        if loi:
+            return None, loi
+        ghi_ban_ghi(rec)
+    return rec, None
+
+
+def _chay_viec_le(viec):
+    global LE_TAM_DUNG
+    ma, loai = viec["ma"], viec["loai"]
+    rec = doc_ban_ghi(ma)
+    if not rec or rec.get("loai_khach") != "le":
+        return
+    if loai == "nhap" and rec.get("trang_thai") != "da_duyet":     # khóa theo bản ghi: đã vào OH / chưa duyệt thì không chạy
+        return
+    x = mo_dun_xuat()
+    now = datetime.now()
+    try:
+        values = {k: str(v) for k, v in zip(x.HEADER, x.dong(rec, "Việt Nam"))}
+    except (KeyError, ValueError, AttributeError, TypeError):
+        values = None
+    lan_id = secrets.token_urlsafe(9)
+    viec_rpa = {"che_do": "le", "chi_tra": loai == "tra", "header": x.HEADER, "rows": [{"ma": ma, "line": 2, "values": values}],
+                "folder": str(WEB_BUNG / date.today().strftime("%d-%m-%Y")), "file_name": f"KHACH_LE_{ma}_{now:%H%M%S}",
+                "giay_moi_o": giay_moi_o()}
+    ket = {"san_sang": False, "dong": None, "tra": None, "loi": None if values else "Bản khai thiếu dữ liệu bắt buộc"}
+    if loai == "nhap":
+        luot = {"id": lan_id, "trang_thai": "dang_noi", "ngay": str(rec.get("thoi_gian_gui", ""))[:10] or date.today().isoformat(),
+                "bat_dau": now.astimezone().isoformat(timespec="seconds"), "tai_khoan": viec["tai_khoan"], "loai_khach": "le",
+                "dong": [{"ma": ma, "ho_ten": (rec.get("ca_nhan") or {}).get("ho_ten", ""), "cong_ty": "Khách lẻ", "loai": "cho", "chi_tiet": ""}]}
+        _ghi_csdl_an_toan(oh_ghi_lan_moi, luot, viec_rpa["file_name"], viec_rpa["rows"] if values else [])
+    if values:
+        try:
+            proc = subprocess.Popen([sys.executable, "-I", str(OH_WORKER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            proc.stdin.write(json.dumps(viec_rpa, ensure_ascii=False) + "\n")
+            proc.stdin.flush()
+        except OSError as e:
+            ket["loi"] = f"Không mở được tiến trình RPA: {e}"
+        else:
+            cho_noi = threading.Timer(OH_CHO_NOI, lambda: None if ket["san_sang"] else proc.kill())
+            toi_da = threading.Timer(LE_CHO_TOI_DA, proc.kill)
+            cho_noi.start()
+            toi_da.start()
+            try:
+                for line in proc.stdout:
+                    try:
+                        tin = json.loads(line)
+                        sk = tin["su_kien"]
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if sk == "san_sang":
+                        ket["san_sang"] = True
+                        if loai == "nhap":
+                            _ghi_csdl_an_toan(oh_ket_thuc_lan, lan_id, "dang_chay")
+                    elif sk == "dong" and tin.get("ma") == ma:
+                        chu = str(tin.get("trang_thai", ""))
+                        if chu.startswith("Đang xử lý"):
+                            if loai == "nhap":
+                                _ghi_csdl_an_toan(oh_cap_nhat_dong, lan_id, ma, "dang", chu)
+                        else:
+                            ket["dong"] = chu
+                    elif sk == "thay_doi" and isinstance(tin.get("entry"), dict) and loai == "nhap":
+                        _ghi_csdl_an_toan(oh_ghi_thay_doi, lan_id, ma, tin["entry"], loai_khach="le")
+                    elif sk == "tra":
+                        ket["tra"] = tin
+                    elif sk == "loi":
+                        ket["loi"] = str(tin.get("loi", "Lỗi không rõ"))
+            finally:
+                cho_noi.cancel()
+                toi_da.cancel()
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+                proc.wait()
+            if not ket["san_sang"] and not ket["loi"]:
+                ket["loi"] = f"Không nối được với OH sau {OH_CHO_NOI} giây (cửa sổ OH chưa mở hoặc không đúng giao diện dự kiến)."
+    gio = _gio()
+    if loai == "tra":
+        t = ket["tra"]
+        if t and t.get("ket_qua") in ("chua_co", "khop", "mo_ho"):
+            kq = {"ket_qua": t["ket_qua"], "pid": t.get("pid"), "pids": t.get("pids") or [], "chi_tiet": str(t.get("ly_do", ""))[:300], "luc": gio}
+        else:
+            ly_do = ket["loi"] or str((t or {}).get("ly_do") or ket["dong"] or "RPA không trả kết quả tra cứu")
+            ma_l, _ = ma_loi_le(ly_do)
+            kq = {"ket_qua": "loi", "ma_loi": ma_l, "chi_tiet": ly_do[:300], "luc": gio}
+            if ma_l == "OH-GIAO-DIEN":
+                with LE_LOCK:
+                    LE_TAM_DUNG = f"{ma_l}: {ly_do[:200]}"
+        _le_ghi(ma, lambda r: r.setdefault("xu_ly", {}).update(tra_pid=kq))
+        ghi_nhat_ky("le", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "ma": ma, "viec": "tra_pid", "ket_qua": kq["ket_qua"],
+                           "pid": kq.get("pid"), "ma_loi": kq.get("ma_loi")})
+        return
+    chu = ket["dong"] or ""
+    loai_kq = next((l for dau, l in LOAI_THEO_CHU if chu.startswith(dau)), None) if chu else None
+    if loai_kq in DA_VAO_OH:
+        m = re.search(r"PID (\w+)", chu)
+        pid = m.group(1) if m else None
+        _ghi_csdl_an_toan(oh_cap_nhat_dong, lan_id, ma, loai_kq, chu)
+        _ghi_csdl_an_toan(oh_ket_thuc_lan, lan_id, "xong")
+
+        def vao(r):
+            r["trang_thai"] = "da_vao_oh"
+            xl = r.setdefault("xu_ly", {})
+            xl.update(pid=pid, ket_qua_oh=loai_kq, vao_oh_luc=gio, lan_id=lan_id)
+            xl.pop("ma_loi", None)
+        _le_ghi(ma, vao)
+        ghi_nhat_ky("oh", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "lan_id": lan_id, "ma": ma, "ket_qua": loai_kq, "pid": pid,
+                           "loai_khach": "le"})
+        return
+    ly_do = re.sub(r"^Lỗi · ", "", chu) if chu else (ket["loi"] or "Tiến trình RPA dừng bất thường; kiểm tra OH trước khi chạy lại.")
+    ma_l, nhom = ma_loi_le(ly_do)
+    _ghi_csdl_an_toan(oh_cap_nhat_dong, lan_id, ma, "loi", "Lỗi · " + ly_do)
+    try:
+        with csdl() as con:                                    # mã lỗi theo quy tắc khách lẻ
+            con.execute("UPDATE oh_dong SET ma_loi = ?, nhom_loi = ? WHERE lan_id = ? AND ma = ?", (ma_l, nhom, lan_id, ma))
+    except sqlite3.Error:
+        pass
+    _ghi_csdl_an_toan(oh_ket_thuc_lan, lan_id, "loi", ma_l, True)
+
+    def hong(r):
+        r["trang_thai"] = "loi"
+        r.setdefault("xu_ly", {}).update(ma_loi=ma_l, loi_luc=gio, lan_id=lan_id)
+    _le_ghi(ma, hong)
+    ghi_nhat_ky("oh", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "lan_id": lan_id, "ma": ma, "ket_qua": "loi", "pid": None,
+                       "ma_loi": ma_l, "loai_khach": "le"})
+    if ma_l == "OH-GIAO-DIEN":                                  # không thử tiếp: dừng hàng đợi đến khi lễ tân kiểm tra OH
+        with LE_LOCK:
+            LE_TAM_DUNG = f"{ma_l}: {ly_do[:200]}"
+
+
+# ---- lễ tân: hàng chờ duyệt khách lẻ (tài khoản bệnh viện)
+def _dc(a):
+    a = a or {}
+    return ", ".join(x for x in (a.get("so_nha_duong"), a.get("phuong_xa"), a.get("tinh")) if x)
+
+
+def dong_le(r, cfg, hang):
+    """Một khách lẻ cho trang lễ tân: CCCD, số điện thoại (cả của người giám hộ) đã che; không có tiền sử bệnh."""
+    cn, gt, bs = r.get("ca_nhan") or {}, r.get("giay_to") or {}, r.get("bo_sung") or {}
+    dt, goi, gh, xl = doi_tuong_cua(cfg, r.get("doi_tuong")) or {}, goi_le_cua(cfg, r.get("goi_kham")) or {}, r.get("nguoi_giam_ho"), r.get("xu_ly") or {}
+    ma = r.get("ma", "")
+    ly_do = None
+    if r.get("trang_thai") == "loi" or xl.get("ket_qua_oh") == "can_dien":       # lý do RPA báo (có thể có địa chỉ): lưu mã hóa trong oh_dong
+        dong = [d for d in doc_oh_dong(ma=ma) if not xl.get("lan_id") or d["lan_id"] == xl["lan_id"]]
+        ly_do = re.sub(r"^(Lỗi|Cần điền tay) · ", "", (dong[-1]["ly_do"] or "")) if dong else None
+    rpa = "dang_chay" if hang["dang"] and hang["dang"]["ma"] == ma else ("trong_hang" if any(v["ma"] == ma for v in hang["cho"]) else None)
+    rpa_viec = (hang["dang"] if rpa == "dang_chay" else next((v for v in hang["cho"] if v["ma"] == ma), {}) if rpa else {}).get("loai")
+    return {"ma": ma, "thoi_gian_gui": r.get("thoi_gian_gui", ""), "ho_ten": cn.get("ho_ten", ""), "gioi_tinh": cn.get("gioi_tinh", ""),
+            "ngay_sinh": cn.get("ngay_sinh", ""), "tuoi": cn.get("tuoi"), "sdt_che": che_sdt(cn.get("so_dien_thoai")),
+            "cccd_che": "•" * 8 + str(gt.get("cccd", ""))[-4:], "ngay_cap": gt.get("ngay_cap", ""), "noi_cap": gt.get("noi_cap", ""),
+            "thuong_tru": _dc(gt.get("thuong_tru")), "noi_o": _dc(bs.get("noi_o_hien_tai") or gt.get("thuong_tru")),
+            "dan_toc": bs.get("dan_toc", ""), "nghe_nghiep": bs.get("nghe_nghiep", ""), "doi_tuong": dt.get("ten", r.get("doi_tuong", "")),
+            "noi_lam_viec_hoc_tap": r.get("noi_lam_viec_hoc_tap") or "", "goi_kham": r.get("goi_kham", ""), "goi_ten": goi.get("ten", ""),
+            "nguoi_giam_ho": {"ho_ten": gh.get("ho_ten", ""), "quan_he": gh.get("quan_he", ""), "sdt_che": che_sdt(gh.get("so_dien_thoai"))} if gh else None,
+            "trang_thai": r.get("trang_thai", ""), "xu_ly": {k: xl.get(k) for k in ("tra_pid", "pid", "ket_qua_oh", "ma_loi", "duyet", "tu_choi", "xu_ly_tay", "vao_oh_luc")},
+            "ly_do": ly_do, "rpa": rpa, "rpa_viec": rpa_viec, "sua_lan_cuoi": (r.get("sua_lan_cuoi") or {}).get("thoi_gian"),
+            "da_in": lan_in_kiosk(ma)}
+
+
+def ds_khach_le(q=""):
+    """Khách lẻ cho tab lễ tân: đang chờ duyệt / đã duyệt / lỗi (mọi ngày) + mọi khách của hôm nay. q: mã KL hoặc họ tên."""
+    cfg = doc_cau_hinh()
+    with csdl() as con:
+        tho = [_dong_sang_kb(h) for h in con.execute("SELECT * FROM khai_bao WHERE loai_khach = 'le' ORDER BY thu_tu, rowid")]
+    recs = mo_dun_ma_hoa().giai_ma_db({"khai_bao": tho}, khoa_du_lieu())["khai_bao"]
+    hom_nay = date.today().isoformat()
+    q = str(q or "").strip()[:60]
+    ma_q = chuan_ma(q) if q else None
+    if ma_q:
+        chon = [r for r in recs if r.get("ma") == ma_q]
+    elif q:
+        chon = [r for r in recs if bo_dau(q).lower() in bo_dau((r.get("ca_nhan") or {}).get("ho_ten", "")).lower()]
+    else:
+        chon = [r for r in recs if r.get("trang_thai") in ("cho_duyet", "da_duyet", "loi") or str(r.get("thoi_gian_gui", ""))[:10] == hom_nay]
+    hang = le_hang_cong_khai()
+    return {"khach": [dong_le(r, cfg, hang) for r in reversed(chon)], "hang": hang,
+            "goi_kham_le": cfg.get("goi_kham_le", []), "tim": q, "ma_tim": ma_q}
+
+
+def le_doi_chieu(ma, tai_khoan):
+    """Hiện đủ CCCD, số điện thoại để đối chiếu với giấy tờ; mỗi lần hiện đều ghi nhật ký (ai, lúc nào, mã nào)."""
+    r = doc_ban_ghi(ma)
+    if not r or r.get("loai_khach") != "le":
+        return None
+    ghi_nhat_ky("doi_chieu", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma})
+    gh = r.get("nguoi_giam_ho") or {}
+    return {"ma": ma, "cccd": str((r.get("giay_to") or {}).get("cccd", "")), "so_dien_thoai": (r.get("ca_nhan") or {}).get("so_dien_thoai", ""),
+            "sdt_giam_ho": gh.get("so_dien_thoai", "") if gh else ""}
+
+
+def le_duyet(ma, goi_kham, da_thu_tien, tai_khoan):
+    goi = goi_le_cua(doc_cau_hinh(), goi_kham)
+    if not goi:
+        return "Chọn gói khám"
+    if le_dang_cho(ma):
+        return f"{ma} đang chờ hoặc đang chạy RPA."
+
+    def sua(r):
+        if r.get("trang_thai") != "cho_duyet":
+            return f"{ma} không ở trạng thái chờ duyệt ({TEN_TRANG_THAI_LE.get(r.get('trang_thai'), r.get('trang_thai'))})."
+        r["goi_kham"], r["trang_thai"] = goi["ma"], "da_duyet"
+        xl = r.setdefault("xu_ly", {})
+        xl["duyet"] = {"tai_khoan": tai_khoan, "luc": _gio(), "goi_kham": goi["ma"], "da_thu_tien": bool(da_thu_tien)}
+        xl.pop("tu_choi", None)
+    _, loi = _le_ghi(ma, sua)
+    if loi:
+        return loi
+    ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "duyet", "goi_kham": goi["ma"], "da_thu_tien": bool(da_thu_tien)})
+    return le_them_viec("nhap", ma, tai_khoan)                  # duyệt xong: tự đưa vào hàng đợi RPA cho đúng khách này
+
+
+def le_tu_choi(ma, tai_khoan):
+    if le_dang_cho(ma):
+        return f"{ma} đang chờ hoặc đang chạy RPA."
+
+    def sua(r):
+        if r.get("trang_thai") not in ("cho_duyet", "loi"):
+            return f"Chỉ từ chối được khách đang chờ duyệt hoặc đang lỗi ({ma}: {TEN_TRANG_THAI_LE.get(r.get('trang_thai'), r.get('trang_thai'))})."
+        r["trang_thai"] = "tu_choi"
+        r.setdefault("xu_ly", {})["tu_choi"] = {"tai_khoan": tai_khoan, "luc": _gio()}
+    _, loi = _le_ghi(ma, sua)
+    if not loi:
+        ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "tu_choi"})
+    return loi
+
+
+def le_dua_vao_oh(ma, tai_khoan):
+    """Chạy lại RPA cho khách đã duyệt (chưa chạy) hoặc đang lỗi (sau khi lễ tân đã kiểm tra / sửa)."""
+    if le_dang_cho(ma):
+        return f"{ma} đang chờ hoặc đang chạy RPA."
+
+    def sua(r):
+        if r.get("trang_thai") == "da_vao_oh":
+            return f"{ma} đã vào OH (PID {(r.get('xu_ly') or {}).get('pid') or '?'}); không chạy lại."
+        if r.get("trang_thai") not in ("da_duyet", "loi"):
+            return f"{ma} chưa được duyệt."
+        r["trang_thai"] = "da_duyet"
+    _, loi = _le_ghi(ma, sua)
+    if loi:
+        return loi
+    ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "dua_vao_oh"})
+    return le_them_viec("nhap", ma, tai_khoan)
+
+
+def le_tra_pid(ma, tai_khoan):
+    r = doc_ban_ghi(ma)
+    if not r or r.get("loai_khach") != "le":
+        return "Không tìm thấy khách lẻ với mã này"
+    if r.get("trang_thai") not in ("cho_duyet", "loi"):
+        return f"Chỉ tra PID khi khách đang chờ duyệt hoặc đang lỗi ({ma})."
+    return le_them_viec("tra", ma, tai_khoan)
+
+
+def le_xu_ly_tay(ma, pid, tai_khoan):
+    """Lễ tân đã xử lý tay trên OH (ví dụ hồ sơ trùng): ghi PID, chuyển "đã vào OH" để in phiếu."""
+    pid = str(pid or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9-]{3,20}", pid):
+        return "PID chỉ gồm chữ, số, dấu gạch (3–20 ký tự)."
+    if le_dang_cho(ma):
+        return f"{ma} đang chờ hoặc đang chạy RPA."
+
+    def sua(r):
+        if r.get("trang_thai") not in ("loi", "da_duyet"):
+            return "Chỉ ghi PID tay cho khách đã duyệt hoặc đang lỗi."
+        r["trang_thai"] = "da_vao_oh"
+        r.setdefault("xu_ly", {}).update(pid=pid, ket_qua_oh="xu_ly_tay", vao_oh_luc=_gio(),
+                                          xu_ly_tay={"tai_khoan": tai_khoan, "luc": _gio()})
+        r["xu_ly"].pop("ma_loi", None)
+    _, loi = _le_ghi(ma, sua)
+    if not loi:
+        ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "xu_ly_tay", "pid": pid})
+    return loi
+
+
+def goi_phieu(rec):
+    """Mẫu phiếu (coban / tieuchuan) để in: khách đoàn theo xác nhận của công ty; khách lẻ theo gói đã duyệt, chỉ khi đã vào OH."""
+    if rec.get("loai_khach") != "le":
+        return goi_cua(rec)
+    if rec.get("trang_thai") != "da_vao_oh":
+        return None
+    g = goi_le_cua(doc_cau_hinh(), rec.get("goi_kham"))
+    return g.get("mau_phieu") if g and g.get("mau_phieu") in GOI_KHAM else None
+
+
+def le_duoi_18(rec):
+    t = (rec.get("ca_nhan") or {}).get("tuoi")
+    return rec.get("loai_khach") == "le" and (bool(rec.get("nguoi_giam_ho")) or (isinstance(t, int) and t < 18))
+
+
+# TODO(khoa): chưa có mẫu phiếu cho khách dưới 18 tuổi (In_Phieu/Mau chỉ có Nam/Nữ × Cơ bản/Tiêu chuẩn cho người lớn).
+# Khi khoa cung cấp mẫu: thêm vào FORMS của In_Phieu/fill.py và bỏ chặn trong kiosk_chua_san_sang / _in_phieu.
+DUOI_18_IN_TAY = "Khách dưới 18 tuổi: chưa có mẫu phiếu riêng, lễ tân in tay (không dùng mẫu người lớn)."
+
+
 # ---------------------------------------------------------------- mã khai báo: tìm, quét mã vạch, in phiếu khám
 
 GOI_KHAM = {"coban": "Gói cơ bản", "tieuchuan": "Gói tiêu chuẩn"}
@@ -2030,15 +2683,21 @@ QUET_LOCK = threading.Lock()
 
 
 def chuan_ma(v):
-    """'ks 4', 'KS-0004', '0004' -> 'KS-0004' (theo tien_to_ma); không đúng dạng thì None."""
-    tien_to = str(doc_cau_hinh().get("tien_to_ma", "KS")).upper()
+    """'ks 4', 'KS-0004', '0004' -> 'KS-0004' (theo tien_to_ma); 'kl 3', 'KL-0003' -> 'KL-0003' (khách lẻ, tien_to_ma_le);
+    không đúng dạng thì None."""
+    cfg = doc_cau_hinh()
+    tien_to = str(cfg.get("tien_to_ma", "KS")).upper()
+    tien_to_le = str(cfg.get("tien_to_ma_le", "KL")).upper()
     t = re.sub(r"\s", "", str(v or "")).upper()[:20]
+    m = re.fullmatch(r"%s-?(\d{1,8})" % re.escape(tien_to_le), t)
+    if m:
+        return f"{tien_to_le}-{int(m.group(1)):04d}"
     m = re.fullmatch(r"(?:%s-?)?(\d{1,8})" % re.escape(tien_to), t)
     return f"{tien_to}-{int(m.group(1)):04d}" if m else None
 
 
 def tim_ban_ghi(ma):
-    return next((r for r in doc_db().get("khai_bao", []) if r.get("ma") == ma), None)
+    return doc_ban_ghi(ma) if ma else None
 
 
 def nhan_quet(v):
@@ -2110,7 +2769,14 @@ def tao_phieu(rec, goi):
         values.pop("SO_NHA", None)
         if so_nha:
             values["SO_NHA"] = so_nha
-    pid = pid_oh(rec.get("ma"))
+    pid = ((rec.get("xu_ly") or {}).get("pid") if rec.get("loai_khach") == "le" else None) or pid_oh(rec.get("ma"))
+    if rec.get("loai_khach") == "le":                        # khách lẻ: đối tượng, lý do khám theo đối tượng, nơi làm việc / học tập
+        dt = doi_tuong_cua(doc_cau_hinh(), rec.get("doi_tuong")) or {}
+        for tag, v in (("DOI_TUONG", dt.get("ten")), ("LY_DO", dt.get("ly_do_kham")), ("NOI_LAM_VIEC", rec.get("noi_lam_viec_hoc_tap"))):
+            if sach(v):
+                values[tag] = sach(v)
+            else:
+                values.pop(tag, None)                        # TODO(khoa): lý do khám cho đối tượng "Khác" chưa có: để trống
     for tag, v in (("DAN_TOC", bs.get("dan_toc")), ("NGHE_NGHIEP", bs.get("nghe_nghiep")), ("PID", pid)):
         if sach(v):
             values[tag] = sach(v)
@@ -2203,7 +2869,15 @@ KIOSK_CHUA_OH = "Thông tin của Quý khách chưa được bệnh viện đưa
 
 def kiosk_chua_san_sang(rec):
     """Kiosk chỉ hiện thông tin / in phiếu khi công ty đã xác nhận VÀ bệnh viện đã đưa người đó vào OH
-    (lần "Tạo danh sách" thành công gần nhất sau lần sửa thông tin cuối). Trả nội dung trả về (409) hoặc None."""
+    (lần "Tạo danh sách" thành công gần nhất sau lần sửa thông tin cuối). Trả nội dung trả về (409) hoặc None.
+    Khách lẻ: chỉ khi đã vào OH (có PID); dưới 18 tuổi thì lễ tân in tay."""
+    if rec.get("loai_khach") == "le":
+        if rec.get("trang_thai") != "da_vao_oh" or not goi_phieu(rec):
+            return {"loi": "Vui lòng đến quầy lễ tân", "tieu_de": "Vui lòng đến quầy lễ tân", "khach_le": True}
+        if le_duoi_18(rec):
+            return {"loi": "Phiếu khám của khách dưới 18 tuổi do lễ tân in. Vui lòng đến quầy lễ tân.",
+                    "tieu_de": "Vui lòng đến quầy lễ tân", "khach_le": True}
+        return None
     if not goi_cua(rec):
         return {"loi": KIOSK_CHUA_XN, "chua_xac_nhan": True}
     if not da_vao_oh_cua(rec, lan_vao_oh()):
@@ -2226,7 +2900,9 @@ def kiosk_thong_tin(rec, mo_phong=False):
             "so_dien_thoai": sdt if day_du else (f"{sdt[:4]} *** {sdt[-3:]}" if len(sdt) >= 8 else sdt),
             "cccd": cccd if day_du else ("•" * max(0, len(cccd) - 4) + cccd[-4:]),
             "dia_chi": ", ".join(p for p in phan if p), "cong_ty": (rec.get("cong_ty") or {}).get("ten", ""),
-            "goi": GOI_KHAM.get(goi_cua(rec), ""), "da_in": lan_in_kiosk(rec.get("ma", "")), "day_du": day_du}
+            "goi": ((goi_le_cua(doc_cau_hinh(), rec.get("goi_kham")) or {}).get("ten", "") if rec.get("loai_khach") == "le"
+                    else GOI_KHAM.get(goi_cua(rec), "")),
+            "da_in": lan_in_kiosk(rec.get("ma", "")), "day_du": day_du}
 
 
 def pdf_trang_dau(docx, pdf):
@@ -2252,7 +2928,7 @@ def pdf_trang_dau(docx, pdf):
 
 def kiosk_in(rec):
     """Tạo phiếu (lưu như In phiếu của nhân viên) rồi trả bytes PDF chỉ gồm trang 1."""
-    ra, _ = tao_phieu(rec, goi_cua(rec))
+    ra, _ = tao_phieu(rec, goi_phieu(rec))
     pdf = ra.with_name(ra.stem + "_trang1.pdf")
     with KIOSK_LOCK:
         pdf_trang_dau(ra.resolve(), pdf.resolve())
@@ -2313,7 +2989,8 @@ def mp_gia_lap_ma(v):
 
 CHUNG_CHI = DATA / "chung_chi"
 COOKIE_DT = "ksk_dt"
-GHEP = {"ma": None, "url": None, "ma_quet": None, "url_quet": None, "ma_kiosk": None, "url_kiosk": None, "ma_camera": None, "url_camera": None}   # chỉ khi chạy --dien-thoai; mã mới mỗi lần
+GHEP = {"ma": None, "url": None, "ma_quet": None, "url_quet": None, "ma_kiosk": None, "url_kiosk": None, "ma_camera": None, "url_camera": None,
+        "goc": None, "ma_quay": None, "url_quay": None}   # chỉ khi chạy --dien-thoai; mã mới mỗi lần
 COOKIE_KIOSK = "ksk_kiosk"                # máy kiosk tự phục vụ (mã ghép cố định trong data/kiosk.json)
 COOKIE_CAM = "ksk_cam"                    # điện thoại làm camera cho trang mô phỏng /user
 COOKIE_QUET = "ksk_quet"                  # điện thoại của nhân viên dùng để quét mã vạch (khác mã của khách khai báo)
@@ -2351,7 +3028,8 @@ class Handler(BaseHTTPRequestHandler):
     HTTPS = False                       # cổng HTTPS cho điện thoại (DienThoaiHandler)
 
     def log_message(self, fmt, *args):
-        if (args and str(args[0]).startswith(("GET /api/quan-ly/bv/quet", "GET /api/quan-ly/bv/oh/tien-do", "GET /api/mo-phong/"))
+        if (args and str(args[0]).startswith(("GET /api/quan-ly/bv/quet", "GET /api/quan-ly/bv/oh/tien-do", "GET /api/mo-phong/",
+                                              "GET /api/quan-ly/bv/le/ds", "GET /api/quay/ma"))
                 and str(args[1:2][0] if args[1:2] else "") in ("200", "204")):
             return          # trang bệnh viện hỏi mã quét / tiến độ liên tục: không làm đầy cửa sổ nhật ký
         # Không ghi chuỗi đường dẫn khai báo / mã khám ra màn hình.
@@ -2473,7 +3151,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"loi": "Không tìm thấy bản khai báo với mã này"}, HTTPStatus.NOT_FOUND)
             cfg = doc_cau_hinh()
             return self._json({"ho_so": ho_so_co_ban(rec), "cong_ty": [{"ma": c["ma"], "ten": c["ten"]} for c in cfg["cong_ty"]],
-                               "noi_cap": cfg["noi_cap_cccd"], "dan_toc": cfg["dan_toc"], "tinh": list(doc_dia_chi())})
+                               "noi_cap": cfg["noi_cap_cccd"], "dan_toc": cfg["dan_toc"], "tinh": list(doc_dia_chi()),
+                               "doi_tuong_kham": cfg.get("doi_tuong_kham", []), "goi_kham_le": cfg.get("goi_kham_le", [])})
+        if path == "/api/quan-ly/bv/le/ds":                      # tab "Khách lẻ chờ duyệt" (CCCD, số điện thoại đã che)
+            p = self._phien("benh_vien", gia_han=False)          # tự cập nhật vài giây một lần: không kéo dài phiên
+            if not p:
+                return
+            return self._json(ds_khach_le(parse_qs(urlparse(self.path).query).get("q", [""])[0]))
         if path == "/api/quan-ly/bv/tim":
             p = self._phien("benh_vien")
             if not p:
@@ -2482,6 +3166,8 @@ class Handler(BaseHTTPRequestHandler):
             rec = tim_ban_ghi(ma) if ma else None
             if not rec:
                 return self._json({"loi": "Không tìm thấy bản khai báo với mã này"}, HTTPStatus.NOT_FOUND)
+            if rec.get("loai_khach") == "le":                    # khách lẻ: xem ở tab "Khách lẻ chờ duyệt"
+                return self._json({"id": rec["ma"], "khach_le": True})
             if trang_thai_xn(rec) == "loai":
                 return self._json({"loi": f"{rec.get('ma')} đã bị công ty loại khỏi danh sách khám."}, HTTPStatus.NOT_FOUND)
             return self._json({**dong_benh_vien(rec, lan_xuat_gan_nhat()), "ngay": str(rec.get("thoi_gian_gui", ""))[:10]})
@@ -2655,11 +3341,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/quan-ly/bv/sua":
             ma = chuan_ma(body.get("ma"))
             doi, loi = sua_ho_so(ma, body.get("ho_so"), p["tk"]) if ma else (None, None)
+            if loi and "trang_thai" in loi:
+                return self._json({"loi": loi["trang_thai"]}, HTTPStatus.CONFLICT)
             if loi:
                 return self._json({"loi": "Thông tin chưa đúng, vui lòng kiểm tra các ô được đánh dấu", "chi_tiet": loi}, HTTPStatus.UNPROCESSABLE_ENTITY)
             if doi is None:
                 return self._json({"loi": "Không tìm thấy bản khai báo với mã này"}, HTTPStatus.NOT_FOUND)
             return self._json({"ma": ma, "truong": [TEN_TRUONG[k] for k in doi]})
+        if path.startswith("/api/quan-ly/bv/le/"):
+            return self._le_post(path, body, p)
         if path in ("/api/quan-ly/bv/oh/chay", "/api/quan-ly/bv/oh/dung", "/api/quan-ly/bv/oh/tai-loi"):
             if not self._tu_may_nay():                           # RPA điều khiển máy này: không nhận lệnh từ máy khác
                 return self._json({"loi": "Chỉ đưa vào OH được trên máy chạy hệ thống (máy đang mở OH)."}, HTTPStatus.FORBIDDEN)
@@ -2715,12 +3405,47 @@ class Handler(BaseHTTPRequestHandler):
                                                       "noi_dung": base64.b64encode(data).decode("ascii")}
                                                      for ma, ten, data, ids in files]})
 
+    def _le_post(self, path, body, p):
+        """Nút của tab khách lẻ. Đối chiếu: hiện đủ CCCD / SĐT (ghi nhật ký). Duyệt, Đưa vào OH, Tra PID chạy RPA trên máy
+        chạy hệ thống nên chỉ nhận lệnh từ chính máy đó."""
+        viec = path.rsplit("/", 1)[-1]
+        ma = chuan_ma(body.get("ma"))
+        if viec == "chay-tiep":
+            if not self._tu_may_nay():
+                return self._json({"loi": "Chỉ chạy tiếp RPA được trên máy chạy hệ thống."}, HTTPStatus.FORBIDDEN)
+            le_chay_tiep()
+            return self._json({"ok": True, "hang": le_hang_cong_khai()})
+        if not ma:
+            return self._json({"loi": "Thiếu mã khách lẻ"}, HTTPStatus.BAD_REQUEST)
+        if viec == "doi-chieu":
+            kq = le_doi_chieu(ma, p["tk"])
+            return self._json(kq) if kq else self._json({"loi": "Không tìm thấy khách lẻ với mã này"}, HTTPStatus.NOT_FOUND)
+        if viec == "tu-choi":
+            loi = le_tu_choi(ma, p["tk"])
+        elif viec in ("duyet", "dua-vao-oh", "tra-pid", "xu-ly-tay"):
+            if viec != "xu-ly-tay" and not self._tu_may_nay():
+                return self._json({"loi": "Chỉ chạy RPA được trên máy chạy hệ thống (máy đang mở OH)."}, HTTPStatus.FORBIDDEN)
+            loi = (le_duyet(ma, body.get("goi_kham"), body.get("da_thu_tien") is True, p["tk"]) if viec == "duyet"
+                   else le_dua_vao_oh(ma, p["tk"]) if viec == "dua-vao-oh"
+                   else le_tra_pid(ma, p["tk"]) if viec == "tra-pid"
+                   else le_xu_ly_tay(ma, body.get("pid"), p["tk"]))
+        else:
+            return self._json({"loi": "Không tìm thấy"}, HTTPStatus.NOT_FOUND)
+        if loi:
+            return self._json({"loi": loi}, HTTPStatus.NOT_FOUND if loi.startswith("Không tìm thấy") else HTTPStatus.CONFLICT)
+        return self._json({"ok": True, "ma": ma, "hang": le_hang_cong_khai()})
+
     def _in_phieu(self, body):
         ma = chuan_ma(body.get("ma"))
         rec = tim_ban_ghi(ma) if ma else None
         if not rec:
             return self._json({"loi": "Không tìm thấy bản khai báo với mã này"}, HTTPStatus.NOT_FOUND)
-        goi = goi_cua(rec)                                         # gói do công ty xác nhận
+        if rec.get("loai_khach") == "le":
+            if le_duoi_18(rec):                                    # TODO(khoa): chưa có mẫu phiếu cho khách dưới 18 tuổi
+                return self._json({"loi": f"{ma}: {DUOI_18_IN_TAY}"}, HTTPStatus.CONFLICT)
+            if not goi_phieu(rec):
+                return self._json({"loi": f"{ma} chưa vào OH (chưa có PID) nên chưa in được phiếu."}, HTTPStatus.CONFLICT)
+        goi = goi_phieu(rec)                                       # khách đoàn: gói do công ty xác nhận
         if not goi:
             return self._json({"loi": f"{ma} chưa được công ty xác nhận nên chưa có gói khám để in phiếu."}, HTTPStatus.CONFLICT)
         try:
@@ -2858,6 +3583,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"loi": "Không tìm thấy"}, HTTPStatus.NOT_FOUND)
             if path.startswith("/api/mo-phong/"):
                 return self._mo_phong("GET", path)
+            if path == "/api/quay/ma" or path in ("/quay", "/quay/", "/quay.html", "/quay.js"):
+                if not self._tu_may_nay():                       # màn hình QR tại quầy: chỉ máy chạy server (hoặc màn hình phụ đã ghép)
+                    return self._json({"loi": "Không tìm thấy"}, HTTPStatus.NOT_FOUND)
+                if path == "/api/quay/ma":
+                    return self._json(*quay_cong_khai())
             if path.startswith("/api/kiosk/"):
                 return self._kiosk("GET", path)
             if path.startswith("/api/quan-ly/"):
@@ -2893,6 +3623,8 @@ class Handler(BaseHTTPRequestHandler):
                     "cong_ty": cfg["cong_ty"], "noi_cap_cccd": cfg["noi_cap_cccd"],
                     "dan_toc": cfg["dan_toc"], "benh_gia_dinh": cfg["benh_gia_dinh"],
                     "tien_su_ban_than": cfg["tien_su_ban_than"],
+                    "doi_tuong_kham": [{k: d.get(k) for k in ("ma", "ten", "nhap_nghe", "nghe_nghiep")} for d in cfg.get("doi_tuong_kham", [])],
+                    "goi_kham_le": [{k: g.get(k) for k in ("ma", "ten", "mo_ta", "gia")} for g in cfg.get("goi_kham_le", [])],
                 })
             if path == "/api/dia-chi/tinh":
                 return self._json(list(doc_dia_chi()))
@@ -2944,6 +3676,8 @@ class Handler(BaseHTTPRequestHandler):
             path = "/user.html"
         elif path in ("/zalo", "/zalo/"):
             path = "/zalo.html"
+        elif path in ("/quay", "/quay/"):
+            path = "/quay.html"
         f = (WEB / path.lstrip("/")).resolve()
         # chặn thoát khỏi thư mục web/ (../)
         if WEB not in f.parents or not f.is_file():
@@ -2967,10 +3701,12 @@ class DienThoaiHandler(Handler):
     TEP_QUET = {"/quet.html", "/quet.js", "/styles.css", "/fonts.css", "/logo-vinmec.svg", "/logo-vinmec.png"}
     TEP_CAM = {"/camera.html", "/camera.js", "/fonts.css", "/logo-vinmec.svg", "/logo-vinmec.png"}
     TEP_KIOSK = {"/kiosk.html", "/kiosk.js", "/kiosk.css", "/fonts.css", "/logo-vinmec.svg", "/logo-vinmec.png"}
+    TEP_QUAY = {"/quay.html", "/quay.js", "/qr.js", "/fonts.css", "/logo-vinmec.svg", "/logo-vinmec.png"}
     API_GET = {"/api/cau-hinh", "/api/dia-chi/tinh", "/api/dia-chi/xa", "/api/ma-kham", "/api/ma-kham/da-gui"}
+    API_GET_LE = {"/api/cau-hinh", "/api/dia-chi/tinh", "/api/dia-chi/xa"}      # khách lẻ: không tra mã khám của khách đoàn
 
     def log_message(self, fmt, *args):
-        dong = re.sub(r"([?&](?:[ksqcm]|ma)=)[^&\s\"]+", r"\1***", fmt % args)   # không ghi mã ghép đôi, mã khám ra màn hình
+        dong = re.sub(r"([?&](?:[ksqcmtp]|ma)=)[^&\s\"]+", r"\1***", fmt % args)   # không ghi mã ghép đôi, mã khám, token QR ra màn hình
         sys.stderr.write("%s  [điện thoại %s]  %s\n" % (self.log_date_time_string(), self.client_address[0], dong))
 
     def _co(self, cookie, ma):
@@ -2998,9 +3734,43 @@ class DienThoaiHandler(Handler):
     def _ten_may(self):
         return "kiosk " + self.client_address[0]
 
+    def _phien_le(self):
+        m = SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE_LE)
+        return (m.value, phien_le(m.value)) if m else (None, None)
+
+    def _trang_le(self, loi, ma=HTTPStatus.FORBIDDEN):
+        giai_thich = loi if loi != QUET_LAI else "Mã QR đã hết hạn hoặc đã được dùng. Mã trên màn hình tại quầy đổi mỗi phút."
+        trang = ('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                 '<title>Quét lại mã</title><body style="font:20px/1.5 system-ui;padding:24px;color:#12302D">'
+                 f'<h1 style="font-size:24px">{QUET_LAI}</h1><p>{giai_thich}</p></body></html>')
+        return self._gui(ma, trang.encode("utf-8"), "text/html; charset=utf-8")
+
     def do_GET(self):
         u = urlparse(self.path)
         path, q = unquote(u.path), parse_qs(u.query)
+        if path == "/le":                                       # khách lẻ quét mã QR tại quầy: token dùng một lần → phiên khai báo 30 phút
+            phien, loi = dung_token(q.get("t", [""])[0], self.client_address[0])
+            if not phien:
+                return self._trang_le(loi, HTTPStatus.FORBIDDEN if loi == QUET_LAI else HTTPStatus.TOO_MANY_REQUESTS)
+            return self._gui(HTTPStatus.SEE_OTHER, b"", "text/plain", extra={
+                "Location": "/?le=1", "Set-Cookie": f"{COOKIE_LE}={phien}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={PHIEN_LE_GIAY}"})
+        if path == "/quay" and q.get("p", [""])[0]:              # màn hình phụ tại quầy: nhớ 1 năm (mã cố định)
+            return self._ghep(COOKIE_QUAY, "ma_quay", q.get("p", [""])[0], "/quay.html", "; Max-Age=31536000")
+        _, le = self._phien_le()
+        if self._co(COOKIE_QUAY, "ma_quay"):
+            if path == "/api/quay/ma":
+                return self._json(*quay_cong_khai())
+            if path in self.TEP_QUAY or re.fullmatch(r"/fonts/[A-Za-z0-9-]+\.woff2", path):
+                return self._static(path)
+        if le:
+            if path == "/api/le/phien":
+                return self._json({"con_lai_giay": int(le["het"] - time.time()), "da_gui": le["da_gui"]})
+            if path in self.API_GET_LE:
+                return super().do_GET()
+            if path in self.TEP_CHO_PHEP or re.fullmatch(r"/fonts/[A-Za-z0-9-]+\.woff2", path):
+                return self._static(path)
+        if path == "/api/le/phien":
+            return self._json({"loi": "Phiên khai báo đã hết hạn. " + QUET_LAI + "."}, HTTPStatus.FORBIDDEN)
         k, sq = q.get("k", [""])[0], q.get("s", [""])[0]
         m = q.get("m", [""])[0]
         if path == "/" and m and not k and not self._co(COOKIE_DT, "ma"):    # đường dẫn mời (Zalo): mã khám hợp lệ → cho khai báo
@@ -3046,6 +3816,27 @@ class DienThoaiHandler(Handler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/api/le/khai-bao":                          # khách lẻ gửi bản khai (một lần mỗi phiên)
+            ma_phien, le = self._phien_le()
+            if not le:
+                return self._tu_choi_post("Phiên khai báo đã hết hạn (30 phút). " + QUET_LAI + "; thông tin đã nhập vẫn còn trên điện thoại.",
+                                          HTTPStatus.FORBIDDEN)
+            if le["da_gui"]:
+                return self._tu_choi_post(f"Phiên này đã gửi bản khai {le['da_gui']}. Muốn khai cho người khác, vui lòng quét lại mã tại quầy.",
+                                          HTTPStatus.CONFLICT)
+            if not self._cung_nguon():
+                return self._tu_choi_post("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
+            payload = self._doc_json()
+            if payload is None:
+                return
+            try:
+                ma, loi = luu_khai_bao_le(payload)
+            except (OSError, ValueError, KeyError, sqlite3.Error) as e:
+                return self._json({"loi": f"Không lưu được: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            if loi:
+                return self._json({"loi": "Thông tin chưa đầy đủ hoặc chưa đúng", "chi_tiet": loi}, HTTPStatus.UNPROCESSABLE_ENTITY)
+            phien_le_da_gui(ma_phien, ma)
+            return self._json({"ma": ma}, HTTPStatus.CREATED)
         khach, quet, kiosk = self._co(COOKIE_DT, "ma"), self._co(COOKIE_QUET, "ma_quet"), self._co(COOKIE_KIOSK, "ma_kiosk")
         cam = self._co(COOKIE_CAM, "ma_camera")
         if not khach and not quet and not kiosk and not cam:
@@ -3194,6 +3985,9 @@ def mo_cong_dien_thoai(host, port, chung_chi=None, khoa_cc=None, ten_mien=None):
     GHEP["url_camera"] = f"{goc}/camera?c={GHEP['ma_camera']}"
     GHEP["ma_kiosk"] = ma_kiosk()
     GHEP["url_kiosk"] = f"{goc}/kiosk?q={GHEP['ma_kiosk']}"
+    GHEP["goc"] = goc                                       # mã QR khách lẻ: {goc}/le?t=<token>
+    GHEP["ma_quay"] = ma_ghep_quay()
+    GHEP["url_quay"] = f"{goc}/quay?p={GHEP['ma_quay']}"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
@@ -3337,6 +4131,9 @@ def main():
         print(f"    {GHEP['url_kiosk']}")
         print("Điện thoại làm camera cho trang mô phỏng /user (mã QR cũng hiện trên trang /user):")
         print(f"    {GHEP['url_camera']}")
+        print(f"KHÁCH LẺ - màn hình mã QR tại quầy trên máy này: http://127.0.0.1:{a.port}/quay")
+        print("    Màn hình phụ tại quầy ở máy khác mở (mã cố định, chỉ cần ghép một lần):")
+        print(f"    {GHEP['url_quay']}")
         if GHEP.get("tu_ky"):
             print('    Chứng chỉ TỰ KÝ: trình duyệt cảnh báo, bấm "Nâng cao" → "Tiếp tục". Dùng thật: --chung-chi/--khoa-chung-chi do IT cấp.')
         else:

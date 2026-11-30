@@ -238,6 +238,23 @@ Mở `http://127.0.0.1:8000/user` **trên máy chạy server** để trình di�
 - Cùng một mã nằm trong khung hình chỉ tính một lần quét trong 6 giây. Hình từ camera chỉ giữ khung mới nhất trong bộ nhớ, không lưu ra đĩa. Mã ghép camera đổi mỗi lần khởi động server.
 - Trang `/user` và các API `/api/mo-phong/*` chỉ dùng trên máy chạy server; điện thoại ghép camera chỉ gửi được hình, không mở được trang khai báo, kiosk hay quản lý.
 
+## Khách lẻ khám tổng quát (tự khai tại quầy)
+
+Khách lẻ tới quầy tự khai trên điện thoại; nhân viên **không nhập tay** thông tin; RPA nhập OH theo nguyên tắc **thà dừng còn hơn ghi sai**. Không dùng quét QR trên CCCD hay VNeID. Luồng khách đoàn không đổi. Danh sách kiểm thử tay và các câu hỏi còn chờ khoa / IT: [docs/KHACH_LE.md](docs/KHACH_LE.md).
+
+1. **Mã QR động tại quầy**: chạy server với `--dien-thoai`, mở `http://127.0.0.1:8000/quay` **trên máy chạy server** (màn hình phụ ở máy khác: đường dẫn `https://<IP>:8443/quay?p=<mã>` in ra khi khởi động; mã ghép cố định, lưu trong CSDL). Mã QR đổi mỗi 60 giây và đổi ngay khi có người vừa quét. Mỗi mã chứa một token ngẫu nhiên 144 bit, hạn 90 giây, **dùng 1 lần**.
+2. **Khách quét mã** → `https://<IP>:8443/le?t=<token>` (chỉ cổng HTTPS, Wi-Fi nội bộ) → phiên khai báo **30 phút**, gửi được **một** bản khai. Mã sai, hết hạn, đã dùng: “Vui lòng quét lại mã tại quầy”; một IP mở mã sai 10 lần trong 5 phút bị chặn tạm.
+3. **Form khai báo** (cùng form khách đoàn, chế độ khách lẻ): không cần mã khám, không có ô nào điền sẵn, không có ô Công ty; thêm **Đối tượng khám** (bắt buộc), **Nơi làm việc / học tập** (không bắt buộc), bước **Gói khám**. Nghề nghiệp chỉ nhập khi là “Người lao động”; “Học sinh, sinh viên” tự ghi “Học sinh/Sinh viên”. **Chưa đủ 18 tuổi** (tính tại ngày khai): bắt buộc người giám hộ (họ tên, quan hệ, số điện thoại); hộp “Đồng ý sử dụng thông tin” ghi rõ người giám hộ là người xác nhận. Màn xem lại hiện họ tên và số CCCD chữ lớn; khách phải tích “Tôi đã kiểm tra họ tên và số CCCD”. Gửi xong nhận **mã vạch KL-0001, KL-0002…**
+4. **Kiểm tra chéo CCCD** (giao diện và máy chủ; máy chủ trả 422 kèm lý do): chữ số thứ 4 = thế kỷ + giới tính (1900–1999: Nam 0, Nữ 1; 2000–2099: Nam 2, Nữ 3; 2100–2199: Nam 4, Nữ 5), chữ số 5–6 = 2 số cuối năm sinh. Sai: “Số CCCD không khớp với ngày sinh/giới tính, vui lòng kiểm tra lại”. Chỉ áp dụng cho khách lẻ. Không phát hiện được sai ở 6 số cuối, sai ngày/tháng sinh, hay CCCD của người khác cùng năm sinh và giới tính.
+5. **Lễ tân** (tài khoản bệnh viện, `/quan-ly` → tab **Khách lẻ chờ duyệt**, tự cập nhật mỗi 3 giây; gõ / quét mã KL ở ô tìm của tab nào cũng được): CCCD, số điện thoại che mặc định, **Đối chiếu** hiện đủ (mỗi lần hiện ghi nhật ký `doi_chieu`: ai, lúc nào, mã nào). **Tra PID** (RPA chỉ đọc OH): Chưa có hồ sơ / Khớp 1 hồ sơ: PID… / Mơ hồ. **Duyệt** (chọn gói, ô “Đã thu tiền”) → tự vào hàng đợi RPA. **Sửa** (cùng quy tắc kiểm tra; nhật ký chỉ ghi tên trường), **Từ chối**, **Đưa vào OH lại**, **Ghi PID tay** (sau khi lễ tân tự xử lý hồ sơ trùng trên OH).
+6. **RPA**: hàng đợi riêng, **mỗi lúc một khách**, không chạy cùng lượt “Tạo danh sách” của khách đoàn; khách đang chạy / đã vào OH thì không chạy lại. Tra hồ sơ: (a) theo CCCD nếu OH có ô giấy tờ — khớp đúng 1 hồ sơ thì dùng PID cũ, **chỉ điền ô trống**, chỗ khác nhau ghi thành danh sách cho lễ tân; (b) theo họ tên + năm sinh / số điện thoại. Mơ hồ (trùng họ tên + năm sinh hoặc số điện thoại mà thiếu / khác CCCD, nhiều hồ sơ) → **dừng, mã TRUNG-HO-SO**, về hàng chờ lễ tân. Không thấy cửa sổ / ô nhập như dự kiến → **dừng, mã OH-GIAO-DIEN**, cả hàng đợi tạm dừng đến khi lễ tân bấm **Chạy tiếp**. Vẫn đọc lại sau khi lưu và ghi nhật ký trước / sau (`oh_thay_doi`, cột `loai_khach = le`). Không nhập tiền sử bệnh vào OH.
+   - **OHDemo không có ô CCCD** (mục Official Documents chỉ có nút “+”), nên với OHDemo mọi khách đã có hồ sơ cùng họ tên + năm sinh / SĐT đều dừng ở TRUNG-HO-SO; nhánh (a) chỉ chạy khi OH thật có cột CCCD trong kết quả tìm.
+7. **Kiosk / in phiếu**: kiosk nhận mã KL; chỉ in khi đã vào OH (có PID), trạng thái khác: “Vui lòng đến quầy lễ tân”. Phiếu chọn mẫu theo giới tính × gói (`mau_phieu` của gói); ghi đối tượng khám, lý do khám theo đối tượng, nơi làm việc / học tập. **Dưới 18 tuổi**: chưa có mẫu riêng (TODO chờ khoa) → kiosk và trang bệnh viện báo lễ tân in tay, **không dùng mẫu người lớn**. Kiosk vẫn che CCCD, số điện thoại.
+
+**Cấu hình** (`data/cau_hinh.json`): `tien_to_ma_le` (mặc định `KL`); `doi_tuong_kham` (`ma`, `ten`, `nhap_nghe` = phải nhập nghề nghiệp, `nghe_nghiep` = tự ghi, `ly_do_kham` = ô “Lý do khám” trên phiếu); `goi_kham_le` (`ma`, `ten`, `mo_ta`, `gia`, `mau_phieu`: `coban` | `tieuchuan`) — **hiện là dữ liệu mẫu giả lập**, chờ khoa xác nhận danh mục, tên, giá.
+
+**Giới hạn còn lại**: token, phiên khai báo, hàng đợi RPA chỉ trong bộ nhớ (khởi động lại server: khách quét lại mã; khách đã duyệt chưa chạy thì lễ tân bấm **Đưa vào OH**); chưa có mẫu phiếu dưới 18 tuổi; lý do khám cho đối tượng “Khác” để trống; chưa ghi số hóa đơn; OHDemo không lưu CCCD.
+
 ## Danh sách khám và mã khám (công ty)
 
 Công ty lên danh sách người được khám trước; chỉ người trong danh sách mới khai báo được.
@@ -290,7 +307,7 @@ Tên đã có thì lệnh `tao` đổi mật khẩu của tài khoản đó. Kh�
 
 | File | Nội dung |
 | --- | --- |
-| `data/cau_hinh.json` | Đợt khám, danh sách công ty, dân tộc, nơi cấp CCCD, 22 câu hỏi, thông tin hỗ trợ, địa chỉ công khai. Sửa trực tiếp, không cần khởi động lại. |
+| `data/cau_hinh.json` | Đợt khám, danh sách công ty, dân tộc, nơi cấp CCCD, 22 câu hỏi, thông tin hỗ trợ, địa chỉ công khai; khách lẻ: tiền tố mã, đối tượng khám, gói khám. Sửa trực tiếp, không cần khởi động lại. |
 | `data/ksk.db` | **Cơ sở dữ liệu SQLite** (xem mục "Cơ sở dữ liệu" bên dưới): khai báo, danh sách khám, xác nhận, nhật ký… Các trường nhạy cảm được mã hóa. |
 | `data/khoa_du_lieu.bin` | **Khóa mã hóa dữ liệu**, bọc bằng Windows DPAPI. Tự tạo lần chạy đầu. **Mất khóa là mất dữ liệu**: sao lưu bằng `tools/ma_hoa_du_lieu.py xuat-khoa`. |
 | `data/tai_khoan.json` | Tài khoản trang quản lý: công ty và bệnh viện (chỉ mã băm mật khẩu). Tạo bằng `tools/tao_tai_khoan.py`. |
@@ -306,17 +323,18 @@ SQLite (thư viện `sqlite3` có sẵn trong Python, không cần cài máy ch�
 
 | Bảng | Nội dung |
 | --- | --- |
-| `khai_bao` | Một dòng một bản khai (khóa `ma` = KS-xxxx): thời gian gửi, đợt, công ty, họ tên, giới tính, tuổi, mã khám, số lần gửi, lần sửa cuối; **mã hóa**: ngày sinh, SĐT, `giay_to`, `bo_sung`, `tien_su_gia_dinh`, `tien_su_ban_than` (JSON). |
+| `khai_bao` | Một dòng một bản khai (khóa `ma` = KS-xxxx khách đoàn, KL-xxxx khách lẻ): thời gian gửi, đợt, công ty, họ tên, giới tính, tuổi, mã khám, số lần gửi, lần sửa cuối; khách lẻ: `loai_khach` (`le`; trống = khách đoàn), `doi_tuong`, `goi_kham`, `trang_thai` (`cho_duyet` · `da_duyet` · `tu_choi` · `da_vao_oh` · `loi`), `xu_ly` (JSON: tra PID, duyệt, đã thu tiền, PID, mã lỗi); **mã hóa**: ngày sinh, SĐT, `giay_to`, `bo_sung`, `tien_su_gia_dinh`, `tien_su_ban_than`, `noi_lam_viec_hoc_tap`, `nguoi_giam_ho` (JSON). |
 | `danh_sach_kham` | Danh sách khám công ty nhập: họ tên, giới tính, mã khám, chuỗi đường dẫn, mã đăng ký, người thêm, trạng thái Zalo; **mã hóa**: ngày sinh, SĐT. |
 | `xac_nhan` | Công ty xác nhận / loại từng mã khai báo, gói khám, ai, lúc nào. |
 | `bao_sai` | Khách báo thông tin chưa đúng ở kiosk. |
 | `zalo_tin` | Hộp thư Zalo giả lập (SĐT đã che; nội dung tin mã hóa). |
-| `nhat_ky` | Nhật ký theo `loai`: `xuat`, `oh` (Tạo danh sách, PID), `sua`, `dang_nhap`, `kiosk`, `xac_nhan`. Không chứa CCCD, tiền sử bệnh. |
-| `oh_lan` | Mỗi lần bấm **Tạo danh sách**: mã lượt, ngày đăng ký, ai chạy, giờ bắt đầu / kết thúc, trạng thái, thông báo lỗi. |
+| `nhat_ky` | Nhật ký theo `loai`: `xuat`, `oh` (Tạo danh sách, PID), `sua`, `dang_nhap`, `kiosk`, `xac_nhan`, `le` (khách lẻ: khai báo, tra PID, duyệt, từ chối, ghi PID tay), `doi_chieu` (lễ tân hiện đủ CCCD / SĐT). Không chứa CCCD, tiền sử bệnh; nhật ký khách lẻ không có tên, CCCD, SĐT. |
+| `oh_lan` | Mỗi lần bấm **Tạo danh sách** (hoặc mỗi lần RPA nhập một khách lẻ, `loai_khach = le`): mã lượt, ngày đăng ký, ai chạy, giờ bắt đầu / kết thúc, trạng thái, thông báo lỗi. |
 | `oh_dong` | Từng người trong lượt: mã khai báo, số dòng, họ tên, công ty, kết quả (`tao`, `cap_nhat`, `khong_doi`, `can_dien`, `loi`, `dung`), PID, mã lỗi / nhóm lỗi; **mã hóa**: giá trị đã điền vào OH, lý do. Đây cũng là **ds lỗi** (các dòng `loi`, `can_dien`). Dòng `lan_id` trống: nhập từ file `ds lỗi` cũ. |
-| `oh_thay_doi` | Nhật ký thay đổi của RPA trên OH: lượt, mã khai báo, PID, hành động, giờ; **mã hóa**: giá trị trước / sau, dữ liệu mong đợi, trường cần điền tay. |
-| `thong_tin` | Số đếm mã KS tiếp theo, khóa bí mật tạo mã khám, phiên bản CSDL. |
+| `oh_thay_doi` | Nhật ký thay đổi của RPA trên OH: lượt, mã khai báo, PID, hành động, giờ, `loai_khach`; **mã hóa**: giá trị trước / sau, dữ liệu mong đợi, trường cần điền tay. |
+| `thong_tin` | Số đếm mã KS / mã KL tiếp theo, khóa bí mật tạo mã khám, mã ghép màn hình phụ tại quầy, phiên bản CSDL. |
 
+- **CSDL tạo trước khi có khách lẻ**: lần khởi động đầu tự thêm các cột mới (dữ liệu cũ giữ nguyên, cột mới trống = khách đoàn).
 - **Chuyển từ file JSON cũ**: lần đầu chạy, server tự nhập `khai_bao.json`, `danh_sach_kham.json`, `xac_nhan.json`, `bao_sai.json`, `zalo_hop_thu.json` và các `nhat_ky_*.jsonl` **cùng thư mục** với `ksk.db`, rồi chuyển chúng vào `data/da_chuyen_sang_csdl/` (không xóa). Chỉ nhập một lần.
 - Vẫn là file riêng: `cau_hinh.json`, `tai_khoan.json`, `kiosk.json`, `chung_chi/`, `khoa_du_lieu.bin`.
 - `--db D:\du-lieu\ksk.db` dùng file CSDL khác; `--db <thư mục>\khai_bao.json` (cách cũ) dùng `ksk.db` cùng thư mục đó.
@@ -325,7 +343,7 @@ SQLite (thư viện `sqlite3` có sẵn trong Python, không cần cài máy ch�
 
 ### Mã hóa dữ liệu
 
-- **Trường được mã hóa** (AES-256-GCM, trong cơ sở dữ liệu lưu dạng `"mh1:<base64>"`): trong bảng `khai_bao` là `ca_nhan.ngay_sinh`, `ca_nhan.so_dien_thoai`, toàn bộ `giay_to` (CCCD, ngày cấp, nơi cấp, thường trú), `bo_sung` (dân tộc, nghề nghiệp, nơi ở hiện tại), `tien_su_gia_dinh`, `tien_su_ban_than`; trong bảng `danh_sach_kham` là `ngay_sinh`, `sdt`; trong bảng `zalo_tin` là cả nội dung tin. Giữ chữ thường để tra cứu, lọc: mã, thời gian, đợt, công ty, họ tên, giới tính, tuổi, mã khám, trạng thái. Mỗi giá trị có nonce riêng và gắn với tên trường (chép sang trường khác hoặc sửa bản mã thì giải mã báo lỗi).
+- **Trường được mã hóa** (AES-256-GCM, trong cơ sở dữ liệu lưu dạng `"mh1:<base64>"`): trong bảng `khai_bao` là `ca_nhan.ngay_sinh`, `ca_nhan.so_dien_thoai`, toàn bộ `giay_to` (CCCD, ngày cấp, nơi cấp, thường trú), `bo_sung` (dân tộc, nghề nghiệp, nơi ở hiện tại), `tien_su_gia_dinh`, `tien_su_ban_than`, khách lẻ: `noi_lam_viec_hoc_tap`, `nguoi_giam_ho`; trong bảng `danh_sach_kham` là `ngay_sinh`, `sdt`; trong bảng `zalo_tin` là cả nội dung tin. Giữ chữ thường để tra cứu, lọc: mã, thời gian, đợt, công ty, họ tên, giới tính, tuổi, mã khám, trạng thái. Mỗi giá trị có nonce riêng và gắn với tên trường (chép sang trường khác hoặc sửa bản mã thì giải mã báo lỗi).
 - Server giải mã khi đọc, mã hóa khi ghi; trong bộ nhớ và trên giao diện không đổi gì. Dữ liệu cũ còn chữ thường được **mã hóa ngay lần khởi động đầu** (server in số trường đã mã hóa).
 - **Khóa**: `khoa_du_lieu.bin` cạnh file dữ liệu, bọc bằng Windows DPAPI: chỉ đúng tài khoản Windows trên đúng máy mở được, chép thư mục `data/` sang máy khác không đọc được. Hoặc đặt khóa (32 byte, base64) trong biến môi trường `KSK_KHOA_DU_LIEU` khi IT cấp khóa từ kho khóa. Thiếu hoặc sai khóa thì server **dừng**, không tạo khóa mới đè lên dữ liệu cũ.
 - **Mất khóa là mất dữ liệu** (cài lại Windows, mất tài khoản Windows). Sao lưu ngay sau lần chạy đầu và cất nơi an toàn, không để trong repo, không gửi qua chat/email:
@@ -337,9 +355,9 @@ SQLite (thư viện `sqlite3` có sẵn trong Python, không cần cài máy ch�
 - **Không chống được** người dùng chính tài khoản Windows chạy server, quản trị viên máy hoặc mã độc (xem [docs/GIAI_PHAP_BAO_MAT_DU_LIEU.md](docs/GIAI_PHAP_BAO_MAT_DU_LIEU.md) mục 6). Nên bật thêm BitLocker cho ổ đĩa và ổ sao lưu.
 - **Vẫn là chữ thường**: file Excel xuất cho RPA (`web bung/`), phiếu khám Word đã tạo, dữ liệu trong OH; nên xóa các file trong `web bung/` sau khi đã vào OH và in xong.
 
-Mỗi bản ghi gồm: `ma`, `thoi_gian_gui`, `dot_kham`, `cong_ty`, `ca_nhan` (họ tên IN HOA, giới tính, ngày sinh `YYYY-MM-DD`, tuổi, số điện thoại), `giay_to` (CCCD, ngày cấp, nơi cấp, thường trú), `bo_sung` (dân tộc, nghề nghiệp, nơi ở hiện tại), `tien_su_gia_dinh` (`co`, danh sách `benh` đã tích, `benh_khac`), `tien_su_ban_than` (22 câu kèm nội dung câu hỏi, `co`/`khong`, bệnh khác).
+Mỗi bản ghi gồm: `ma`, `thoi_gian_gui`, `dot_kham`, `cong_ty`, `ca_nhan` (họ tên IN HOA, giới tính, ngày sinh `YYYY-MM-DD`, tuổi, số điện thoại), `giay_to` (CCCD, ngày cấp, nơi cấp, thường trú), `bo_sung` (dân tộc, nghề nghiệp, nơi ở hiện tại), `tien_su_gia_dinh` (`co`, danh sách `benh` đã tích, `benh_khac`), `tien_su_ban_than` (22 câu kèm nội dung câu hỏi, `co`/`khong`, bệnh khác). Khách lẻ không có `cong_ty`, `dot_kham`; thêm `loai_khach`, `doi_tuong`, `noi_lam_viec_hoc_tap`, `nguoi_giam_ho` (khi dưới 18 tuổi), `goi_kham`, `trang_thai`, `xu_ly`. Bản ghi không có `loai_khach` là khách đoàn.
 
-Server kiểm tra lại toàn bộ dữ liệu (CCCD 12 số, ngày hợp lệ, tỉnh/xã có trong danh mục, đủ 22 câu...) và trả mã lỗi 422 nếu sai.
+Server kiểm tra lại toàn bộ dữ liệu (CCCD 12 số, ngày hợp lệ, tỉnh/xã có trong danh mục, đủ 22 câu...; khách lẻ thêm kiểm tra chéo CCCD, đối tượng, gói, người giám hộ) và trả mã lỗi 422 nếu sai.
 
 ## Xuất cho RPA bằng dòng lệnh (phương án phụ)
 
@@ -379,7 +397,8 @@ prototype_app/
 ├─ server.py                               máy chủ + API khai báo + API quản lý
 ├─ data/                                   cau_hinh.json, ksk.db (cơ sở dữ liệu SQLite), tai_khoan.json
 ├─ web/                                    index.html, app.js, styles.css (khai báo)
-│                                          quan-ly.html, quan-ly.js, quan-ly-bv.js, quan-ly.css, qr.js (trang quản lý)
+│                                          quan-ly.html, quan-ly.js, quan-ly-bv.js, quan-ly-le.js (tab khách lẻ), quan-ly.css, qr.js (trang quản lý)
+│                                          quay.html, quay.js (mã QR động tại quầy cho khách lẻ)
 │                                          barcode.js (mã vạch), quet.html, quet.js (điện thoại quét mã vạch)
 │                                          kiosk.html, kiosk.js, kiosk.css (kiosk tự in phiếu)
 │                                          user.html, user.js, user.css (mô phỏng quầy tự in), camera.html, camera.js (điện thoại làm camera)
@@ -394,7 +413,8 @@ prototype_app/
 │                                          chup_video.mjs (chụp toàn bộ luồng để ghép video), dung_video.py (dựng video),
 │                                          demo_tu_dong.mjs + demo_cua_so.py + obs_quay.mjs + demo_camera_gia.py (demo tự thao tác, camera giả lập, tự quay bằng OBS),
 │                                          mo_kiosk.cmd (mở kiosk toàn màn hình, in không hỏi)
-├─ docs/                                   GIAI_PHAP_BAO_MAT_DU_LIEU.md
+├─ docs/                                   GIAI_PHAP_BAO_MAT_DU_LIEU.md, KHACH_LE.md (khách lẻ: kiểm thử tay, câu hỏi chờ xác nhận)
+├─ tests/                                  test_khach_le.py (kiểm tra CCCD, token QR, quy tắc tra PID; python tests/test_khach_le.py)
 ├─ screen-app/                             ảnh chụp màn hình khai báo (01–08), quét mã và phiếu in (09–15)
 ├─ In_Phieu/  OH_Demo/  RPA/               bản sao chạy độc lập
 ├─ mapping địa chỉ/                        bảng đổi địa chỉ sau sáp nhập

@@ -428,3 +428,36 @@ table.ds-t td.sai input.o { color: var(--err); }
 /* lọc theo ngày: "Từ" sau "đến" */
 .loi-ngay { font-size: 13px; color: var(--err); font-weight: 600; }
 .dates .in[aria-invalid="true"] { border-color: var(--err); }
+
+/* ---------- trang bệnh viện: tab khách đoàn / khách lẻ chờ duyệt ---------- */
+.bv-trai { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.bv-tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--accent); border-radius: 10px; }
+.bv-tab { border: 0; background: transparent; padding: 8px 16px; border-radius: 8px; font: inherit; font-weight: 600; color: var(--ink2); cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; }
+.bv-tab.on { background: #fff; color: var(--action); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.bv-tab .dem-tab { background: var(--warn); color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 13px; }
+.le-thanh { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.le-thanh .tim { min-width: 280px; }
+.le-ghi { color: var(--ink2); font-size: 14px; margin: 0; }
+.le-ds { display: flex; flex-direction: column; gap: 14px; }
+.le-the { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; overflow: visible; }
+.le-the.tim-thay { outline: 3px solid var(--action); }
+.le-the.tu_choi { opacity: .7; }
+.le-dau { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.le-dau .mk { font-weight: 700; color: var(--action); }
+.le-dau .ten { font-size: 20px; }
+.le-dau .le-luc { margin-left: auto; color: var(--ink2); font-size: 14px; }
+.le-tt { padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; background: var(--accent); color: var(--action); }
+.le-tt.cho_duyet, .le-tt.dang { background: #FFF1D6; color: #7A4B00; }
+.le-tt.loi { background: var(--err-bg); color: var(--err); }
+.le-tt.tu_choi { background: #EEE; color: #555; }
+.le-tt.da_vao_oh { background: #EAF7EE; color: #1E6B35; }
+.le-tt-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 20px; margin: 0; }
+.le-tt-kv > div.rong { grid-column: span 2; }
+.le-tt-kv dt { font-size: 13px; color: var(--ink2); }
+.le-tt-kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.le-pid.mo-ho, .le-pid.loi { color: var(--err); }
+.le-pid.ok { color: #1E6B35; }
+.le-pid.chua, .le-pid.dang { color: var(--ink2); font-style: italic; }
+.le-duyet { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--accent); border-radius: 10px; }
+.le-duyet select.in, .le-duyet input.in { width: auto; min-width: 220px; }
+.le-nut { display: flex; gap: 10px; flex-wrap: wrap; }

@@ -1,6 +1,47 @@
 {
   "dot_kham": "Khám sức khỏe định kỳ năm 2026",
   "tien_to_ma": "KS",
+  "tien_to_ma_le": "KL",
+  "doi_tuong_kham": [
+    {
+      "ma": "hoc_sinh",
+      "ten": "Học sinh, sinh viên",
+      "nghe_nghiep": "Học sinh/Sinh viên",
+      "ly_do_kham": "Khám sức khỏe cho học sinh, sinh viên"
+    },
+    {
+      "ma": "lao_dong",
+      "ten": "Người lao động",
+      "nhap_nghe": true,
+      "ly_do_kham": "Khám sức khỏe cho người đi làm"
+    },
+    {
+      "ma": "cao_tuoi",
+      "ten": "Người nghỉ hưu, người cao tuổi",
+      "ly_do_kham": "Khám sức khỏe người cao tuổi"
+    },
+    {
+      "ma": "khac",
+      "ten": "Khác",
+      "ly_do_kham": ""
+    }
+  ],
+  "goi_kham_le": [
+    {
+      "ma": "TQ-CB",
+      "ten": "Gói tổng quát cơ bản (giả lập)",
+      "mo_ta": "Dữ liệu mẫu, chờ khoa xác nhận danh mục và giá.",
+      "gia": "1.500.000 đ (giả lập)",
+      "mau_phieu": "coban"
+    },
+    {
+      "ma": "TQ-NC",
+      "ten": "Gói tổng quát nâng cao (giả lập)",
+      "mo_ta": "Dữ liệu mẫu, chờ khoa xác nhận danh mục và giá.",
+      "gia": "3.200.000 đ (giả lập)",
+      "mau_phieu": "tieuchuan"
+    }
+  ],
   "cong_ty": [
     {
       "ma": "VINDYNAMIC",
