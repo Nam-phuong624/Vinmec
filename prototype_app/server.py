@@ -2100,6 +2100,7 @@ def bat_dau_rpa(tai_khoan, ngay, cong_ty_chon, bo_qua_da_vao):
 
 MA_LOI = [   # (chữ có trong lý do, mã lỗi, nhóm) — theo thứ tự ưu tiên
     ("TRUNG-HO-SO", "TRUNG-HO-SO", "Hồ sơ trùng"), ("OH-GIAO-DIEN", "OH-GIAO-DIEN", "OH"),          # RPA khách lẻ
+    ("thiếu thư viện", "THIEU-THU-VIEN", "Máy chủ"),
     ("Cửa sổ OH đã đóng", "OH-DONG", "OH"), ("Mất kết nối", "OH-DONG", "OH"), ("Hết thời gian chờ", "OH-CHO", "OH"),
     ("Không điều khiển được", "OH-LOI", "OH"), ("Lỗi khi điều khiển OH", "OH-LOI", "OH"), ("Kết quả tìm kiếm không phải", "OH-THAO-TAC", "OH"),
     ("cùng tên và năm sinh", "TRUNG-HO-SO", "Hồ sơ trùng"), ("cùng họ tên và năm sinh", "TRUNG-HO-SO", "Hồ sơ trùng"),
@@ -2329,12 +2330,28 @@ def _luong_le():
                 LE_DANG = None
 
 
+OH_CHUA_KHOI_DONG = "Phần mềm OH chưa khởi động"            # câu báo cho lễ tân khi không thấy cửa sổ OH
+LE_MA_DUNG_HANG = ("OH-GIAO-DIEN", "THIEU-THU-VIEN")
+
+
+def ly_do_le(ly_do):
+    """Lý do RPA báo → câu hiện cho lễ tân (OH chưa mở: "Phần mềm OH chưa khởi động")."""
+    return OH_CHUA_KHOI_DONG if "OH chưa được khởi động" in ly_do else ly_do
+
+
+def tam_dung_le(ma_l, ly_do):
+    """Câu hiện ở dòng báo "RPA khách lẻ đang dừng"."""
+    return OH_CHUA_KHOI_DONG if ly_do == OH_CHUA_KHOI_DONG else f"{ma_l}: {ly_do[:200]}"         # lỗi chung của máy / OH: khách nào chạy tiếp cũng lỗi y hệt
+
+
 def ma_loi_le(ly_do):
     """Mã lỗi cho khách lẻ: hồ sơ mơ hồ → TRUNG-HO-SO; không thấy cửa sổ / ô nhập như dự kiến → OH-GIAO-DIEN."""
     if ly_do.startswith("TRUNG-HO-SO"):
         return "TRUNG-HO-SO", "Hồ sơ trùng"
+    if "thiếu thư viện" in ly_do:
+        return "THIEU-THU-VIEN", "Máy chủ"
     ma, nhom = ma_loi(ly_do)
-    if nhom == "OH" or "OH chưa được khởi động" in ly_do or "cửa sổ OH" in ly_do or "RPA dừng" in ly_do or "tiến trình RPA" in ly_do:
+    if nhom == "OH" or ly_do == OH_CHUA_KHOI_DONG or "OH chưa được khởi động" in ly_do or "cửa sổ OH" in ly_do or "RPA dừng" in ly_do or "tiến trình RPA" in ly_do:
         return "OH-GIAO-DIEN", "OH"
     return ma, nhom
 
@@ -2429,12 +2446,12 @@ def _chay_viec_le(viec):
         if t and t.get("ket_qua") in ("chua_co", "khop", "mo_ho"):
             kq = {"ket_qua": t["ket_qua"], "pid": t.get("pid"), "pids": t.get("pids") or [], "chi_tiet": str(t.get("ly_do", ""))[:300], "luc": gio}
         else:
-            ly_do = ket["loi"] or str((t or {}).get("ly_do") or ket["dong"] or "RPA không trả kết quả tra cứu")
+            ly_do = ly_do_le(ket["loi"] or str((t or {}).get("ly_do") or ket["dong"] or "RPA không trả kết quả tra cứu"))
             ma_l, _ = ma_loi_le(ly_do)
             kq = {"ket_qua": "loi", "ma_loi": ma_l, "chi_tiet": ly_do[:300], "luc": gio}
-            if ma_l == "OH-GIAO-DIEN":
+            if ma_l in LE_MA_DUNG_HANG:
                 with LE_LOCK:
-                    LE_TAM_DUNG = f"{ma_l}: {ly_do[:200]}"
+                    LE_TAM_DUNG = tam_dung_le(ma_l, ly_do)
         _le_ghi(ma, lambda r: r.setdefault("xu_ly", {}).update(tra_pid=kq))
         ghi_nhat_ky("le", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "ma": ma, "viec": "tra_pid", "ket_qua": kq["ket_qua"],
                            "pid": kq.get("pid"), "ma_loi": kq.get("ma_loi")})
@@ -2456,7 +2473,7 @@ def _chay_viec_le(viec):
         ghi_nhat_ky("oh", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "lan_id": lan_id, "ma": ma, "ket_qua": loai_kq, "pid": pid,
                            "loai_khach": "le"})
         return
-    ly_do = re.sub(r"^Lỗi · ", "", chu) if chu else (ket["loi"] or "Tiến trình RPA dừng bất thường; kiểm tra OH trước khi chạy lại.")
+    ly_do = ly_do_le(re.sub(r"^Lỗi · ", "", chu) if chu else (ket["loi"] or "Tiến trình RPA dừng bất thường; kiểm tra OH trước khi chạy lại."))
     ma_l, nhom = ma_loi_le(ly_do)
     _ghi_csdl_an_toan(oh_cap_nhat_dong, lan_id, ma, "loi", "Lỗi · " + ly_do)
     try:
@@ -2472,9 +2489,9 @@ def _chay_viec_le(viec):
     _le_ghi(ma, hong)
     ghi_nhat_ky("oh", {"thoi_gian": gio, "tai_khoan": viec["tai_khoan"], "lan_id": lan_id, "ma": ma, "ket_qua": "loi", "pid": None,
                        "ma_loi": ma_l, "loai_khach": "le"})
-    if ma_l == "OH-GIAO-DIEN":                                  # không thử tiếp: dừng hàng đợi đến khi lễ tân kiểm tra OH
+    if ma_l in LE_MA_DUNG_HANG:                                 # không thử tiếp: dừng hàng đợi đến khi lễ tân kiểm tra OH / máy chủ
         with LE_LOCK:
-            LE_TAM_DUNG = f"{ma_l}: {ly_do[:200]}"
+            LE_TAM_DUNG = tam_dung_le(ma_l, ly_do)
 
 
 # ---- lễ tân: hàng chờ duyệt khách lẻ (tài khoản bệnh viện)
@@ -2555,6 +2572,7 @@ def le_duyet(ma, goi_kham, da_thu_tien, tai_khoan):
     if loi:
         return loi
     ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "duyet", "goi_kham": goi["ma"], "da_thu_tien": bool(da_thu_tien)})
+    le_chay_tiep()                                              # lễ tân chủ động bấm: bỏ trạng thái dừng của hàng đợi (nếu có)
     return le_them_viec("nhap", ma, tai_khoan)                  # duyệt xong: tự đưa vào hàng đợi RPA cho đúng khách này
 
 
@@ -2588,6 +2606,7 @@ def le_dua_vao_oh(ma, tai_khoan):
     if loi:
         return loi
     ghi_nhat_ky("le", {"thoi_gian": _gio(), "tai_khoan": tai_khoan, "ma": ma, "viec": "dua_vao_oh"})
+    le_chay_tiep()                                              # lễ tân chủ động chạy lại (vd. vừa mở OH): bỏ trạng thái dừng
     return le_them_viec("nhap", ma, tai_khoan)
 
 
@@ -3150,6 +3169,8 @@ class Handler(BaseHTTPRequestHandler):
             if not rec:
                 return self._json({"loi": "Không tìm thấy bản khai báo với mã này"}, HTTPStatus.NOT_FOUND)
             cfg = doc_cau_hinh()
+            if rec.get("loai_khach") == "le":                    # form sửa hiện đủ CCCD / SĐT: ghi nhật ký đối chiếu (ai, lúc nào, mã nào)
+                ghi_nhat_ky("doi_chieu", {"thoi_gian": _gio(), "tai_khoan": p["tk"], "ma": rec["ma"]})
             return self._json({"ho_so": ho_so_co_ban(rec), "cong_ty": [{"ma": c["ma"], "ten": c["ten"]} for c in cfg["cong_ty"]],
                                "noi_cap": cfg["noi_cap_cccd"], "dan_toc": cfg["dan_toc"], "tinh": list(doc_dia_chi()),
                                "doi_tuong_kham": cfg.get("doi_tuong_kham", []), "goi_kham_le": cfg.get("goi_kham_le", [])})
@@ -4019,6 +4040,15 @@ def chuan_bi_ma_hoa():
             print("    SAO LƯU KHÓA NGAY (mất khóa là mất dữ liệu):  python tools/ma_hoa_du_lieu.py xuat-khoa")
 
 
+THU_VIEN_CAN = (("win32con", "pywin32", "RPA điền OH"), ("pywinauto", "pywinauto", "RPA điền OH"), ("openpyxl", "openpyxl", "RPA, Excel"),
+                ("docx", "python-docx", "in phiếu khám"))
+
+
+def thu_vien_thieu():
+    """[(gói pip, dùng cho)] các thư viện tùy chọn mà Python đang chạy server chưa có (RPA, in phiếu)."""
+    return [(goi, dung) for mod, goi, dung in THU_VIEN_CAN if importlib.util.find_spec(mod) is None]
+
+
 def ip_lan():
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -4139,6 +4169,12 @@ def main():
         else:
             print(f"    Chứng chỉ do IT cấp, hết hạn ngày {GHEP['het_han']:%d/%m/%Y}.")
         print('    Nếu Windows hỏi về tường lửa: bấm "Cho phép".\n')
+    thieu = thu_vien_thieu()
+    if thieu:                                              # RPA / in phiếu chạy bằng chính Python này: báo ngay lúc khởi động
+        print(f"CẢNH BÁO: Python đang chạy server ({sys.executable}) thiếu thư viện: "
+              + ", ".join(f"{g} ({d})" for g, d in thieu) + ".")
+        print("    Nút Tạo hồ sơ / Tạo danh sách (RPA) và in phiếu sẽ báo lỗi. Chạy server bằng môi trường Python đã cài đủ, hoặc cài:")
+        print("    python -m pip install " + " ".join(g for g, _ in thieu))
     print(f"Cơ sở dữ liệu (SQLite): {csdl_file()}", flush=True)
     print("Nhấn Ctrl+C để dừng.")
     if a.open:
