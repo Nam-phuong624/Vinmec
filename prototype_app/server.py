@@ -3782,6 +3782,18 @@ class DienThoaiHandler(Handler):
         m = SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE_LE)
         return (m.value, phien_le(m.value)) if m else (None, None)
 
+    def _vao_form_le(self, phien):
+        """Đặt cookie phiên khai báo trên một trang 200 rồi mới chuyển sang form. Không dùng chuyển hướng 3xx: trình duyệt trong
+        ứng dụng (Zalo, Messenger, máy quét QR của Zalo...) có loại không lưu cookie trả kèm lệnh chuyển hướng → form báo 403."""
+        trang = ('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                 '<meta http-equiv="refresh" content="1;url=/?le=1"><title>Đang mở form khai báo</title>'
+                 '<body style="font:20px/1.5 system-ui;padding:24px;color:#12302D"><p>Đang mở form khai báo…</p>'
+                 '<p><a href="/?le=1" style="display:inline-block;padding:12px 20px;background:#0E8A82;color:#fff;border-radius:10px;'
+                 'text-decoration:none;font-weight:600">Bấm vào đây nếu trang không tự chuyển</a></p>'
+                 '<script>setTimeout(function(){location.replace("/?le=1")},150)</script></body></html>')
+        return self._gui(HTTPStatus.OK, trang.encode("utf-8"), "text/html; charset=utf-8", extra={
+            "Set-Cookie": f"{COOKIE_LE}={phien}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={PHIEN_LE_GIAY}"})
+
     def _trang_le(self, loi, ma=HTTPStatus.FORBIDDEN):
         giai_thich = loi if loi != QUET_LAI else "Mã QR đã hết hạn hoặc đã được dùng. Mã trên màn hình tại quầy đổi mỗi phút."
         trang = ('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -3796,8 +3808,7 @@ class DienThoaiHandler(Handler):
             phien, loi = dung_token(q.get("t", [""])[0], self._ip())
             if not phien:
                 return self._trang_le(loi, HTTPStatus.FORBIDDEN if loi == QUET_LAI else HTTPStatus.TOO_MANY_REQUESTS)
-            return self._gui(HTTPStatus.SEE_OTHER, b"", "text/plain", extra={
-                "Location": "/?le=1", "Set-Cookie": f"{COOKIE_LE}={phien}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={PHIEN_LE_GIAY}"})
+            return self._vao_form_le(phien)
         if path == "/quay" and q.get("p", [""])[0]:              # màn hình phụ tại quầy: nhớ 1 năm (mã cố định)
             return self._ghep(COOKIE_QUAY, "ma_quay", q.get("p", [""])[0], "/quay.html", "; Max-Age=31536000")
         _, le = self._phien_le()
@@ -3964,6 +3975,23 @@ class CongKhaiHandler(DienThoaiHandler):
     def _co(self, cookie, ma):
         return ma == "ma" and super()._co(cookie, ma)    # chỉ cookie khai báo khách đoàn; mọi mã ghép khác không dùng được ở đây
 
+    def _tu_choi(self, la_api):
+        """Chưa có phiên khai báo (hết 30 phút, hoặc trình duyệt trong ứng dụng không lưu cookie): hướng dẫn mở lại, không dùng
+        câu "mã ghép đôi" của cổng Wi-Fi nội bộ."""
+        sys.stderr.write("%s  [công khai %s]  chưa có phiên khai báo · trình duyệt: %s\n"
+                         % (self.log_date_time_string(), self._ip(), re.sub(r"[^\x20-\x7e]", "?", self.headers.get("User-Agent", ""))[:120]))
+        loi = "Chưa mở được phiên khai báo (đã hết 30 phút, hoặc trình duyệt đang dùng không lưu được phiên)."
+        if la_api:
+            return self._json({"loi": loi + " Vui lòng mở lại đường dẫn đăng ký."}, HTTPStatus.FORBIDDEN)
+        trang = ('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                 '<title>Mở lại đường dẫn đăng ký</title><body style="font:20px/1.5 system-ui;padding:24px;color:#12302D">'
+                 f'<h1 style="font-size:24px">Vui lòng mở lại đường dẫn đăng ký</h1><p>{loi}</p>'
+                 '<p>Nếu Ông/Bà đang mở trong Zalo hoặc Facebook: bấm nút <b>⋮</b> / <b>…</b> ở góc màn hình, chọn <b>Mở bằng trình duyệt</b> '
+                 '(Chrome, Safari) rồi mở lại đường dẫn.</p>'
+                 '<p><a href="/dang-ky" style="display:inline-block;padding:12px 20px;background:#0E8A82;color:#fff;border-radius:10px;'
+                 'text-decoration:none;font-weight:600">Đăng ký lại</a></p></body></html>')
+        return self._gui(HTTPStatus.FORBIDDEN, trang.encode("utf-8"), "text/html; charset=utf-8")
+
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
         if path in self.CHAN or path.startswith(("/api/quan-ly/", "/api/kiosk/", "/api/mo-phong/", "/api/quay/", "/api/zalo/")):
@@ -3972,8 +4000,7 @@ class CongKhaiHandler(DienThoaiHandler):
             phien, loi = mo_phien_cong_khai(self._ip())
             if not phien:
                 return self._trang_le(loi, HTTPStatus.TOO_MANY_REQUESTS)
-            return self._gui(HTTPStatus.SEE_OTHER, b"", "text/plain", extra={
-                "Location": "/?le=1", "Set-Cookie": f"{COOKIE_LE}={phien}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={PHIEN_LE_GIAY}"})
+            return self._vao_form_le(phien)
         return super().do_GET()
 
     def do_POST(self):
