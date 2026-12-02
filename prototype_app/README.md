@@ -7,6 +7,7 @@ Chuyển từ bản thiết kế `Khai báo thông tin khám sức khỏe.html` 
 ```powershell
 python server.py                 # http://127.0.0.1:8000 (chỉ máy này)
 python server.py --dien-thoai    # thêm cổng HTTPS 8443 cho điện thoại / máy tính bảng / kiosk cùng mạng
+python server.py --dien-thoai --cong-khai   # thêm đường dẫn đăng ký qua internet (Cloudflare Tunnel, xem mục bên dưới)
 python server.py --port 8080 --open
 python server.py --db D:\du-lieu\ksk.db         # dùng file cơ sở dữ liệu khác
 ```
@@ -53,6 +54,22 @@ python server.py --dien-thoai          # cổng HTTPS 8443 (đổi bằng --cong
   Remove-NetFirewallRule -DisplayName "Khai bao KSK dien thoai"     # đóng lại khi dùng xong
   ```
 - Mạng phải cho các thiết bị thấy nhau. Mạng Wi-Fi khách thường chặn: dùng điểm phát sóng của điện thoại, Wi-Fi nội bộ, hoặc cáp USB.
+
+## Mở đăng ký ra internet (Cloudflare Tunnel, miễn phí)
+
+Server vẫn chạy trên máy này (dữ liệu nằm trong `data/ksk.db` của máy này, RPA và in phiếu tại quầy như bình thường); Cloudflare Tunnel cho người dùng ở bất kỳ đâu mở form đăng ký qua HTTPS mà không cần cấu hình router.
+
+```powershell
+winget install --id Cloudflare.cloudflared        # cài một lần
+C:\Users\User\miniconda3\envs\vinmec\python.exe server.py --dien-thoai --cong-khai
+```
+
+- Khi khởi động server in dòng **Đăng ký KHÁCH LẺ**: `https://<ngẫu nhiên>.trycloudflare.com/dang-ky`. Gửi đường dẫn này cho người dùng (Zalo, web…): mỗi lần mở là một phiên khai báo khách lẻ 30 phút, gửi được một bản khai; mỗi IP mở tối đa 10 phiên / giờ.
+- Mã QR tại quầy (`/quay`) và đường dẫn mời khách đoàn (`?m=`) cũng dùng địa chỉ công khai, nên điện thoại dùng 4G vẫn mở được.
+- **Chỉ có form đăng ký** đi qua tunnel (cổng riêng `127.0.0.1:8081`, đổi bằng `--cong-noi-bo-cong-khai`). Trang quản lý, lễ tân, `/quay`, kiosk, Zalo giả lập, quét mã, camera **không** mở được từ internet. IP người dùng lấy từ header của Cloudflare để giới hạn số lần thử.
+- **Bản nhanh (không tài khoản): đường dẫn đổi mỗi lần khởi động server**; đường dẫn cũ (đã gửi cho người dùng, trong mã QR, trong tin Zalo) hết dùng được. Muốn đường dẫn cố định: tạo Cloudflare Tunnel có tên với tên miền riêng (hoặc tunnel khác) trỏ vào `http://127.0.0.1:8081` rồi chạy `--dia-chi-cong-khai https://ten-mien-cua-ban` thay cho `--cong-khai`.
+- Máy phải bật và chạy server trong suốt thời gian nhận đăng ký. Tắt server (kể cả đóng cửa sổ đột ngột) thì tunnel tắt theo.
+- **Dữ liệu cá nhân thật đi qua internet và qua Cloudflare** (Cloudflare giải mã HTTPS ở máy chủ của họ rồi mã hóa lại tới máy này). Cần IT / pháp chế bệnh viện đồng ý trước khi nhận đăng ký thật.
 
 ## Luồng màn hình khai báo
 

@@ -1131,7 +1131,7 @@ def tim_nguoi(gia_tri, d=None):
 
 def duong_dan_kham(chuoi):
     """Đường dẫn khai báo riêng của một người (gốc công khai trong cấu hình, cổng điện thoại, hoặc máy này)."""
-    goc = (doc_cau_hinh().get("dia_chi_cong_khai") or "").rstrip("/")
+    goc = (doc_cau_hinh().get("dia_chi_cong_khai") or GHEP.get("cong_khai") or "").rstrip("/")
     if not goc and GHEP.get("url"):
         u = urlparse(GHEP["url"])
         goc = f"{u.scheme}://{u.netloc}"
@@ -2254,10 +2254,33 @@ def ma_ghep_quay():
 
 def quay_cong_khai():
     """Nội dung cho màn hình QR tại quầy. (dữ liệu, mã HTTP)."""
-    if not GHEP.get("goc"):
-        return {"loi": "Chưa bật cổng HTTPS cho điện thoại: chạy server với --dien-thoai để khách quét mã QR khai báo."}, HTTPStatus.SERVICE_UNAVAILABLE
+    goc = GHEP.get("cong_khai") or GHEP.get("goc")              # có tunnel: điện thoại không cần cùng Wi-Fi
+    if not goc:
+        return {"loi": "Chưa bật cổng cho điện thoại: chạy server với --dien-thoai (Wi-Fi nội bộ) hoặc --cong-khai (internet) để khách quét mã QR khai báo."}, HTTPStatus.SERVICE_UNAVAILABLE
     t = quay_token()
-    return {"url": f"{GHEP['goc']}/le?t={t['token']}", "seq": t["seq"], "doi_sau": t["doi_sau"], "han_giay": t["han_giay"]}, HTTPStatus.OK
+    return {"url": f"{goc}/le?t={t['token']}", "seq": t["seq"], "doi_sau": t["doi_sau"], "han_giay": t["han_giay"]}, HTTPStatus.OK
+
+
+LE_DANG_KY_GIOI_HAN = (10, 3600)            # đường dẫn công khai /dang-ky: tối đa 10 phiên khai báo / giờ mỗi IP
+LE_DANG_KY = {}                             # ip -> [thời điểm mở phiên]
+
+
+def mo_phien_cong_khai(ip, now=None):
+    """Khách lẻ mở đường dẫn đăng ký công khai cố định (/dang-ky, cổng công khai): mở phiên khai báo 30 phút như khi quét
+    mã QR tại quầy, giới hạn số phiên theo IP. Trả (mã phiên, None) hoặc (None, câu báo)."""
+    now = time.time() if now is None else now
+    with QUAY_LOCK:
+        ds = [t for t in LE_DANG_KY.get(ip, []) if now - t < LE_DANG_KY_GIOI_HAN[1]]
+        if len(ds) >= LE_DANG_KY_GIOI_HAN[0]:
+            LE_DANG_KY[ip] = ds
+            return None, "Mở đăng ký quá nhiều lần từ một máy. Vui lòng thử lại sau hoặc liên hệ quầy lễ tân."
+        ds.append(now)
+        LE_DANG_KY[ip] = ds
+        for p in [p for p, x in LE_PHIEN.items() if x["het"] <= now]:
+            del LE_PHIEN[p]
+        phien = secrets.token_urlsafe(24)
+        LE_PHIEN[phien] = {"tao": now, "het": now + PHIEN_LE_GIAY, "da_gui": None, "cong_khai": True}
+        return phien, None
 
 
 # ---- hàng đợi RPA của khách lẻ: mỗi lúc một việc ("tra": chỉ tra PID, không ghi; "nhap": đưa vào OH)
@@ -3770,7 +3793,7 @@ class DienThoaiHandler(Handler):
         u = urlparse(self.path)
         path, q = unquote(u.path), parse_qs(u.query)
         if path == "/le":                                       # khách lẻ quét mã QR tại quầy: token dùng một lần → phiên khai báo 30 phút
-            phien, loi = dung_token(q.get("t", [""])[0], self.client_address[0])
+            phien, loi = dung_token(q.get("t", [""])[0], self._ip())
             if not phien:
                 return self._trang_le(loi, HTTPStatus.FORBIDDEN if loi == QUET_LAI else HTTPStatus.TOO_MANY_REQUESTS)
             return self._gui(HTTPStatus.SEE_OTHER, b"", "text/plain", extra={
@@ -3842,11 +3865,11 @@ class DienThoaiHandler(Handler):
             if not le:
                 return self._tu_choi_post("Phiên khai báo đã hết hạn (30 phút). " + QUET_LAI + "; thông tin đã nhập vẫn còn trên điện thoại.",
                                           HTTPStatus.FORBIDDEN)
+            if not self._cung_nguon():
+                return self._tu_choi_post("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
             if le["da_gui"]:
                 return self._tu_choi_post(f"Phiên này đã gửi bản khai {le['da_gui']}. Muốn khai cho người khác, vui lòng quét lại mã tại quầy.",
                                           HTTPStatus.CONFLICT)
-            if not self._cung_nguon():
-                return self._tu_choi_post("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
             payload = self._doc_json()
             if payload is None:
                 return
@@ -3914,6 +3937,126 @@ class DienThoaiHandler(Handler):
             if ma:
                 return self._json({"ma": ma})
         return self._json({"ma": None})
+
+
+class CongKhaiHandler(DienThoaiHandler):
+    """Cổng CÔNG KHAI cho tunnel (Cloudflare Tunnel...): chỉ nghe 127.0.0.1, tunnel chuyển yêu cầu từ internet vào đây.
+    Chỉ có: đăng ký khách lẻ (/dang-ky cố định, /le?t= từ mã QR tại quầy) và khai báo khách đoàn (đường dẫn mời ?m=, mã ghép ?k=).
+    KHÔNG có trang quản lý, lễ tân, /quay, kiosk, quét mã, camera. IP người dùng lấy từ header của tunnel."""
+    HTTPS = True                            # người dùng vào bằng HTTPS của tunnel: gửi HSTS, cookie Secure
+    CHAN = {"/quet", "/camera", "/kiosk", "/quay", "/quay.html", "/quay.js", "/kiosk.html", "/kiosk.js", "/quet.html", "/camera.html",
+            "/user", "/user.html", "/zalo", "/zalo.html", "/quan-ly", "/quan-ly.html"}
+
+    def log_message(self, fmt, *args):
+        dong = re.sub(r"([?&](?:[ksqcmtp]|ma)=)[^&\s\"]+", r"\1***", fmt % args)
+        sys.stderr.write("%s  [công khai %s]  %s\n" % (self.log_date_time_string(), self._ip(), dong))
+
+    def _ip(self):
+        for h in ("CF-Connecting-IP", "X-Forwarded-For"):
+            v = [x.strip() for x in self.headers.get(h, "").split(",") if x.strip()]
+            if v:
+                try:
+                    return str(ipaddress.ip_address(v[-1] if h == "X-Forwarded-For" else v[0]))
+                except ValueError:
+                    break
+        return "khong-ro"                   # không bao giờ coi là "máy chạy server"
+
+    def _co(self, cookie, ma):
+        return ma == "ma" and super()._co(cookie, ma)    # chỉ cookie khai báo khách đoàn; mọi mã ghép khác không dùng được ở đây
+
+    def do_GET(self):
+        path = unquote(urlparse(self.path).path)
+        if path in self.CHAN or path.startswith(("/api/quan-ly/", "/api/kiosk/", "/api/mo-phong/", "/api/quay/", "/api/zalo/")):
+            return self._json({"loi": "Không tìm thấy"}, HTTPStatus.NOT_FOUND)
+        if path in ("/dang-ky", "/dang-ky/"):              # đường dẫn đăng ký khách lẻ CÔNG KHAI, cố định
+            phien, loi = mo_phien_cong_khai(self._ip())
+            if not phien:
+                return self._trang_le(loi, HTTPStatus.TOO_MANY_REQUESTS)
+            return self._gui(HTTPStatus.SEE_OTHER, b"", "text/plain", extra={
+                "Location": "/?le=1", "Set-Cookie": f"{COOKIE_LE}={phien}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={PHIEN_LE_GIAY}"})
+        return super().do_GET()
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if path not in ("/api/le/khai-bao", "/api/khai-bao"):
+            return self._tu_choi_post("Không tìm thấy", HTTPStatus.NOT_FOUND)
+        return super().do_POST()
+
+
+def tim_cloudflared(chi_dinh=None):
+    """Đường dẫn cloudflared.exe: tham số --cloudflared, PATH, hoặc nơi winget / bộ cài Cloudflare đặt."""
+    import shutil
+    for p in ([chi_dinh] if chi_dinh else []) + [shutil.which("cloudflared"), r"C:\Program Files (x86)\cloudflared\cloudflared.exe",
+                                                  r"C:\Program Files\cloudflared\cloudflared.exe"]:
+        if p and Path(p).is_file():
+            return str(p)
+    return None
+
+
+_JOB = {}
+
+
+def gan_tat_theo_server(proc):
+    """Windows: đưa tiến trình con vào Job Object "tắt khi đóng" — server tắt kiểu gì (Ctrl+C, đóng cửa sổ, bị kill) thì
+    tiến trình con (cloudflared) cũng tắt theo, không để tunnel mồ côi mở ra internet."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class IO(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rt", "wt", "ot")]
+
+        class CoBan(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64), ("LimitFlags", ctypes.c_uint32),
+                        ("MinimumWorkingSetSize", ctypes.c_size_t), ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", ctypes.c_uint32),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", ctypes.c_uint32), ("SchedulingClass", ctypes.c_uint32)]
+
+        class MoRong(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", CoBan), ("IoInfo", IO), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+        k32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        job = k32.CreateJobObjectW(None, None)
+        tt = MoRong()
+        tt.BasicLimitInformation.LimitFlags = 0x2000            # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if job and k32.SetInformationJobObject(job, 9, ctypes.byref(tt), ctypes.sizeof(tt)) and k32.AssignProcessToJobObject(job, int(proc._handle)):
+            _JOB[proc.pid] = job                                # giữ handle tới khi server tắt
+    except Exception as e:                                      # noqa: BLE001 — không gắn được thì vẫn chạy, tắt bằng finally
+        sys.stderr.write(f"Không gắn được cloudflared vào Job Object: {e}\n")
+
+
+def mo_tunnel(cong, chi_dinh=None, cho=45):
+    """Mở Cloudflare Tunnel (bản nhanh, không cần tài khoản) trỏ vào cổng công khai trên máy này. Trả (tiến trình, đường dẫn).
+    Đường dẫn dạng https://<ngẫu nhiên>.trycloudflare.com, ĐỔI mỗi lần chạy."""
+    exe = tim_cloudflared(chi_dinh)
+    if not exe:
+        sys.exit("Không thấy cloudflared. Cài:  winget install --id Cloudflare.cloudflared  (hoặc chỉ đường dẫn bằng --cloudflared).")
+    proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{cong}"], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    gan_tat_theo_server(proc)
+    co = threading.Event()
+    kq = {}
+
+    def doc():
+        for dong in proc.stderr:                         # đọc hết đầu ra (tránh đầy ống); báo lỗi kết nối nếu có
+            m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", dong)
+            if m and not co.is_set():
+                kq["url"] = m.group(0)
+                co.set()
+            elif " ERR " in dong and co.is_set():
+                sys.stderr.write("[cloudflared] " + dong.strip()[:200] + "\n")
+        co.set()
+    threading.Thread(target=doc, daemon=True).start()
+    co.wait(cho)
+    if not kq.get("url"):
+        proc.kill()
+        sys.exit(f"Không mở được Cloudflare Tunnel sau {cho} giây (kiểm tra kết nối internet).")
+    return proc, kq["url"]
 
 
 class MayChuHttps(ThreadingHTTPServer):
@@ -4084,6 +4227,13 @@ def main():
     ap.add_argument("--chung-chi", help="chứng chỉ HTTPS dạng PEM do IT cấp cho cổng điện thoại (mặc định: tự ký theo IP máy)")
     ap.add_argument("--khoa-chung-chi", help="khóa riêng PEM của --chung-chi (có mật khẩu thì đặt biến KSK_MAT_KHAU_KHOA_CC)")
     ap.add_argument("--ten-mien", help="tên miền in trong đường dẫn / mã QR cho điện thoại (mặc định: tên đầu tiên trong chứng chỉ)")
+    ap.add_argument("--cong-khai", action="store_true",
+                    help="mở đăng ký ra INTERNET qua Cloudflare Tunnel (bản nhanh, miễn phí): đường dẫn https://….trycloudflare.com đổi mỗi lần chạy; "
+                         "chỉ có form đăng ký, trang quản lý / lễ tân / RPA vẫn chỉ trên máy này")
+    ap.add_argument("--cong-noi-bo-cong-khai", type=int, default=8081, help="cổng trên 127.0.0.1 để tunnel chuyển vào (mặc định 8081)")
+    ap.add_argument("--dia-chi-cong-khai", help="đã tự chạy tunnel khác trỏ vào cổng --cong-noi-bo-cong-khai: địa chỉ https công khai của tunnel đó "
+                                                  "(không tự mở Cloudflare Tunnel)")
+    ap.add_argument("--cloudflared", help="đường dẫn cloudflared.exe (mặc định: tự tìm)")
     ap.add_argument("--sau-proxy", action="store_true",
                     help="chạy sau reverse proxy HTTPS trên cùng máy: lấy IP người dùng từ X-Forwarded-For, cookie đăng nhập chỉ gửi qua HTTPS")
     a = ap.parse_args()
@@ -4169,6 +4319,24 @@ def main():
         else:
             print(f"    Chứng chỉ do IT cấp, hết hạn ngày {GHEP['het_han']:%d/%m/%Y}.")
         print('    Nếu Windows hỏi về tường lửa: bấm "Cho phép".\n')
+    tunnel = None
+    if a.cong_khai or a.dia_chi_cong_khai:
+        if a.dia_chi_cong_khai and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/?", a.dia_chi_cong_khai):
+            sys.exit("--dia-chi-cong-khai phải dạng https://ten-mien (tunnel phải có HTTPS).")
+        GHEP["ma"] = GHEP.get("ma") or secrets.token_urlsafe(8)   # mã ghép cho đường dẫn mời khách đoàn (?m=)
+        ck = ThreadingHTTPServer(("127.0.0.1", a.cong_noi_bo_cong_khai), CongKhaiHandler)
+        ck.daemon_threads = True
+        threading.Thread(target=ck.serve_forever, daemon=True).start()
+        if a.dia_chi_cong_khai:
+            GHEP["cong_khai"] = a.dia_chi_cong_khai.rstrip("/")
+        else:
+            print("Đang mở Cloudflare Tunnel…", flush=True)
+            tunnel, GHEP["cong_khai"] = mo_tunnel(a.cong_noi_bo_cong_khai, a.cloudflared)
+        print("\nCÔNG KHAI QUA INTERNET (chỉ có form đăng ký; trang quản lý / lễ tân / RPA vẫn chỉ trên máy này):")
+        print(f"    Đăng ký KHÁCH LẺ (gửi đường dẫn này cho người dùng):  {GHEP['cong_khai']}/dang-ky")
+        print(f"    Mã QR tại quầy (/quay) và đường dẫn mời khách đoàn cũng dùng địa chỉ này.")
+        if tunnel:
+            print("    Cloudflare Tunnel bản nhanh: đường dẫn ĐỔI mỗi lần khởi động server; máy này phải bật và chạy server.\n")
     thieu = thu_vien_thieu()
     if thieu:                                              # RPA / in phiếu chạy bằng chính Python này: báo ngay lúc khởi động
         print(f"CẢNH BÁO: Python đang chạy server ({sys.executable}) thiếu thư viện: "
@@ -4185,6 +4353,8 @@ def main():
         print("\nĐã dừng.")
     finally:
         srv.server_close()
+        if tunnel:
+            tunnel.kill()
 
 
 if __name__ == "__main__":
